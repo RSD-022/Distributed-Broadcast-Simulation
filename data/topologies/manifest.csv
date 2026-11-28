@@ -1,11 +1,11 @@
 name,family,n,m,avg_degree,diameter,seed,source,sha256
 Abilene,real,12,15,2.50,5,,https://sndlib.put.poznan.pl,
-Geant,real,22,36,3.27,5,,https://sndlib.put.poznan.pl,
-Germany50,real,50,88,3.52,9,,https://sndlib.put.poznan.pl,
 Complete10,complete,10,45,9.000,1,,complete graph,b11bc78aa738d12d2f3cad13c1a297f985e19ad4998f980f1e537bbc15dd8e5b
 Complete100,complete,100,4950,99.000,1,,complete graph,8d01f7ddc32351bdd5949023ce44d09c1a2895eecc770fb5fbbf3ee589886565
 Complete20,complete,20,190,19.000,1,,complete graph,3a0eba32fcd665e242a75883f2d5e5107c0d87d6a336ae17fb08eb78cba7c990
 Complete50,complete,50,1225,49.000,1,,complete graph,ff8cb65ee6382ae0965023f5a83e0f06d3a7e516e876c1c3271d4905833e2bff
+Geant,real,22,36,3.27,5,,https://sndlib.put.poznan.pl,
+Germany50,real,50,88,3.52,9,,https://sndlib.put.poznan.pl,
 Grid10,grid,10,13,2.600,5,,grid 2x5,05368dcf81b925c5c23d0dc95ff9ecd4cea6734536bd6d953f398ab1dcdd35ad
 Grid100,grid,100,180,3.600,18,,grid 10x10,45c1c694014014f1ab2857b0ab75ee77d75e3a266f26ce569fd288b6b2103e95
 Grid20,grid,20,31,3.100,7,,grid 4x5,ec67bc15ca2a8c88fa7380177f33eab7af280e67c8de3a71e4b3d6c67f4f6b66

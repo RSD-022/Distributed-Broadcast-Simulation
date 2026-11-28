@@ -74,7 +74,10 @@ Group CSV-S rows by run and node before aggregating. Let `n` be the original num
 
 For an incomplete run, `T` is the last first-reception time among the nodes that became informed. Set the full-network completion time to missing whenever `coverageAll < 1`.
 
-**Open item for Step 8.** Edges are taken from the NED files; a separate edge list is not needed.
+**Edge lists for Step 8.** Every topology has an `.edges` file in
+`data/topologies/synthetic/` and `data/topologies/real/`. The analysis loads them
+uniformly. Per-node eccentricity is read from the matching `*_nodes.csv` file.
+
 ## 8. Checks done
 
 We reported the following checks for `campaign-02`.
