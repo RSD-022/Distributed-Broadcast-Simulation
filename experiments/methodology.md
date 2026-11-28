@@ -27,6 +27,8 @@ The three real networks are Abilene, Geant and Germany50. The six synthetic fami
 | `C4_Loss` | H4 | Loss probability `q` = 0, 0.05, 0.1, 0.2 on Geant | 1 ms delay, initiator 0, no crashes, 20 repetitions per level | 80 |
 | **Total** | | | | **307** |
 
+Step 7b adds three optional campaigns that are **not** part of the 307-run Step 8 dataset: `C4_Late` (timing, `l` = 0, 0.1, 0.2, 0.3), `C4_Wrong` (response, `w` = 0, 0.1, 0.2, 0.3) and `C4_Byzantine` (Byzantine, `b` = 0, 0.05, 0.1, 0.2), each with 20 repetitions on Geant. They are exported separately and are not included in `results/processed/runs.csv` or the figures.
+
 The table uses the roadmap label `C2_Delay`. 
 
 The roadmap uses the H1–H5 labels from the [project README](../README.md). The hypothesis statements below reproduce its wording.
@@ -45,6 +47,10 @@ The roadmap uses the H1–H5 labels from the [project README](../README.md). The
 
 - **Crash.** At simulated time zero, each non-initiator independently crashes with probability `p`. A crashed node counts and discards messages that arrive. It never becomes informed or forwards a message. The initiator stays alive.
 - **Loss.** Each attempted transmission is independently dropped with probability `q`. A dropped copy increments the sender's `sent` and `lost` counters. It makes no contribution to `received`. The model has no retries.
+- **Timing.** Each attempted transmission is delayed by an extra `lateDelay` with probability `lateProb`. The copy is still sent and counted in `sent`; it increments the sender's `late` counter. Late copies can overtake each other, so FIFO order is not guaranteed.
+- **Response.** With probability `wrongProb`, a forwarding node forgets one neighbour that should have received the copy: it removes that neighbour from its send list and does not add it to `Z`. The node increments `wrong` once.
+- **Byzantine.** A non-initiator is Byzantine with probability `byzProb`. Before forwarding, it adds every node ID to `Z`, so its neighbours believe the whole network is already covered and stop forwarding. The node increments `byzantine` once.
+- In the timing, response and Byzantine models the initiator is never faulty.
 
 ## 5. Randomness and seeds
 
@@ -74,7 +80,10 @@ Group CSV-S rows by run and node before aggregating. Let `n` be the original num
 
 For an incomplete run, `T` is the last first-reception time among the nodes that became informed. Set the full-network completion time to missing whenever `coverageAll < 1`.
 
-**Open item for Step 8.** Edges are taken from the NED files; a separate edge list is not needed.
+**Edge lists for Step 8.** Every topology has an `.edges` file in
+`data/topologies/synthetic/` and `data/topologies/real/`. The analysis loads them
+uniformly. Per-node eccentricity is read from the matching `*_nodes.csv` file.
+
 ## 8. Checks done
 
 We reported the following checks for `campaign-02`.
@@ -83,3 +92,4 @@ We reported the following checks for `campaign-02`.
 - In the reliable runs, all `n` nodes became informed and `duplicates = M − (n − 1)`. The message count satisfied `n − 1 ≤ M ≤ 2m - (n-1)`, where `m` is the number of undirected edges. The lower bound accounts for the `n − 1` non-initiators that need a first delivery. The upper bound allows one send per edge direction.
 - In the reliable runs with a constant delay `d`, `T = ecc × d`, where `ecc` is the initiator's maximum shortest-path distance to any node, in hops. The random-delay runs have no single common `d`.
 - `campaign-02` reproduced the measured values from `campaign-01` for the same run settings. Filenames, run IDs and timestamps identify each execution.
+- The Step 7b runs add the `late`, `wrong` and `byzantine` scalars. They were validated by `tests/failure_tests_b.md`; the Step 8 analysis reads only the eight scalars used by the 307-run dataset.

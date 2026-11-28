@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print the totals of one exported CSV-S file (one run).
 
-Usage:  py scripts/sum_scalars.py check_b.csv
+Usage:  python3 scripts/sum_scalars.py check_b.csv
 Totals: sum over nodes of each counter, number of informed nodes, and
 T = largest firstReceptionTime among informed nodes, in ms.
 """

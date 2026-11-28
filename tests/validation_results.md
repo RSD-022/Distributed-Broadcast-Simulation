@@ -2,7 +2,7 @@
 
 All links 1 ms, initiator 0 unless stated. Expected values were written before running; the hand traces behind V3–V7 are in [hand_traces.md](hand_traces.md).
 
-Run the whole suite from the repository root with `scripts/run_validation.sh` (after `source ~/omnetpp-6.3.0/setenv` and `make`), then copy each summary line into the Observed column. In every run, sent must equal received because there is no message loss.
+Run the whole suite from the repository root with `scripts/run_validation.sh` (after `source ~/omnetpp-6.5.0/setenv` and `make`), then copy each summary line into the Observed column. In every run, sent must equal received because there is no message loss.
 
 | Test | Network | Initiator | Expected | Observed | Result |
 |---|---|---|---|---|---|

@@ -24,12 +24,19 @@ from collections import defaultdict
 from pathlib import Path
 
 processed = Path("results/processed")
+# Step 7b adds late/wrong/byzantine; compare only the eight original scalars.
+scalars_compared = {
+    "sent", "received", "duplicates", "zEntriesSent",
+    "informed", "firstReceptionTime", "crashed", "lost",
+}
 
 with (processed / "C2_Delay.csv").open(newline="") as file:
     baseline = {
         (row["module"], row["name"]): row["value"]
         for row in csv.DictReader(file)
-        if row["net"] == "real.Geant" and float(row["d"]) == 1
+        if row["net"] == "real.Geant"
+        and float(row["d"]) == 1
+        and row["name"] in scalars_compared
     }
 assert len(baseline) == 22 * 8
 
@@ -37,7 +44,7 @@ for config, probability in [("C4_Crash", "p"), ("C4_Loss", "q")]:
     runs = defaultdict(dict)
     with (processed / f"{config}.csv").open(newline="") as file:
         for row in csv.DictReader(file):
-            if float(row[probability]) == 0:
+            if float(row[probability]) == 0 and row["name"] in scalars_compared:
                 key = (row["module"], row["name"])
                 runs[int(row["repetition"])][key] = row["value"]
     assert set(runs) == set(range(20)), config

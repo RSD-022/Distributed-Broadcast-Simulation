@@ -4,6 +4,7 @@
 For each (family, n, seed) it writes:
   simulations/synthetic/<Name>.ned          NED network (package synthetic)
   data/topologies/synthetic/<Name>.edges    one "u v" pair per line, u < v
+  data/topologies/synthetic/<Name>_nodes.csv per-node id, name, degree, eccentricity
 and updates one row in data/topologies/manifest.csv.
 
 Usage (from anywhere):
@@ -16,6 +17,7 @@ import hashlib
 import math
 import sys
 from pathlib import Path
+from collections import defaultdict, deque
 
 import networkx as nx
 
@@ -23,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NED_DIR = ROOT / "simulations" / "synthetic"
 EDGE_DIR = ROOT / "data" / "topologies" / "synthetic"
 MANIFEST = ROOT / "data" / "topologies" / "manifest.csv"
+NODES_DIR = ROOT / "data" / "topologies" / "synthetic"
 FIELDS = ["name", "family", "n", "m", "avg_degree", "diameter", "seed", "source", "sha256"]
 
 FAMILIES = ["line", "ring", "tree", "grid", "complete", "random"]
@@ -116,6 +119,16 @@ def write_ned(path, name, n, edges):
     path.write_bytes("\n".join(lines).encode())  # bytes: same LF endings on every OS
 
 
+def write_nodes_csv(path, n, adjacency, ecc_by_node):
+    """Write per-node id, name, degree, eccentricity (same format as real graphs)."""
+    with path.open("w", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["id", "name", "degree", "eccentricity"])
+        for node_id in range(n):
+            degree = len(adjacency.get(node_id, ()))
+            w.writerow([node_id, str(node_id), degree, ecc_by_node[node_id]])
+
+
 def update_manifest(row):
     rows = {}
     if MANIFEST.exists():
@@ -144,6 +157,27 @@ def generate(family, n, seed):
     (EDGE_DIR / f"{name}.edges").write_bytes(edge_bytes)
 
     m = len(edges)
+
+    # Build adjacency and compute per-node eccentricity via BFS from each node.
+    adjacency = defaultdict(set)
+    for u, v in edges:
+        adjacency[u].add(v)
+        adjacency[v].add(u)
+    ecc_by_node = {}
+    for s in range(n):
+        dist = {s: 0}
+        q = deque([s])
+        while q:
+            u = q.popleft()
+            for v in adjacency.get(u, ()):
+                if v not in dist:
+                    dist[v] = dist[u] + 1
+                    q.append(v)
+        ecc_by_node[s] = max(dist.values())
+
+    NODES_DIR.mkdir(parents=True, exist_ok=True)
+    write_nodes_csv(NODES_DIR / f"{name}_nodes.csv", n, adjacency, ecc_by_node)
+
     update_manifest({
         "name": name, "family": family, "n": n, "m": m,
         "avg_degree": f"{2 * m / n:.3f}",
@@ -152,7 +186,7 @@ def generate(family, n, seed):
         "source": source,
         "sha256": hashlib.sha256(edge_bytes).hexdigest(),
     })
-    print(f"{name}: n={n} m={m} diameter={nx.diameter(g)} ({source})")
+    print(f"{name}: n={n} m={m} diameter={nx.diameter(g)} ecc(0)={ecc_by_node[0]} ({source})")
 
 
 def main():
