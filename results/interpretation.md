@@ -1,6 +1,6 @@
 ## Interpretation of Diffuse-v3 Results
 
-Every number below comes directly from the processed campaign dataset (`results/processed/*.csv`, 307 runs total).
+Every number below comes directly from the processed campaign dataset (`results/processed/*.csv`). The Step 8 study uses the original **307 runs** (H1–H5); the Step 7b failure campaigns add **240 runs** on Geant (H6), for **547 runs** in total.
 
   
 
@@ -91,10 +91,24 @@ Comparing the **complete graph** and **tree** at $n = 100$ (**Fig. F5**) illustr
 - **Real networks:** Control overhead is **488 bytes** on Abilene (29 per message), **1,960 bytes** on Geant (46 per message), and **6,060 bytes** on Germany50 (58 per message), rising with edge count $m$ and per-message $Z$ size across the three networks. Because this simulation does not model link bandwidth or per-byte vs. per-packet cost, whether $Z$ is favorable depends on those relative costs.
     
 
+### H6 — Timing Delays Dissemination, While Response and Byzantine Faults Are Mostly Masked by Redundancy (**Supported**)
+
+Step 7b adds three failure models, each with 20 repetitions on Geant, 1 ms links and initiator 0. In `C4_Late` every attempted copy is delayed by an extra `50 ms` with probability $l$; in `C4_Wrong` a forwarding node forgets one neighbour with probability $w$; in `C4_Byzantine` each non-initiator claims that every node is already covered with probability $b$. None of these campaigns crashes nodes or drops packets.
+
+- **Timing (`C4_Late`, Fig. F6):** Coverage stays at **1.00 in all 80 runs**—late copies still arrive, so nobody is missed—but completion time rises from `3.0` ms at $l = 0$ to **42.1 ± 9.3**, **49.9 ± 9.1** and **65.3 ± 12.8** ms at $l = 0.1, 0.2, 0.3. Because `lateDelay = 50 ms`, each delayed copy adds a full 50 ms to that neighbour's arrival, so the maximum jumps from `3` ms to `51–56` ms when one copy on the slowest route is late and to `102–103` ms when two are; the overall maximum is **103 ms**. Message count falls modestly from `43` to `38.9` (duplicates fall with it), because late copies change which copy informs a node first, and a later copy can carry a larger $Z$ that suppresses some forwards.
+
+- **Response (`C4_Wrong`, Fig. F7):** Forgetting one neighbour is largely repaired by the remaining paths. Coverage remains **1.00** for $w \le 0.2$ and drops only to **0.993 ± 0.008** at $w = 0.3$, where **3 of 20** runs leave exactly one node uninformed. Completion time stays near the baseline (`3.0 → 3.35` ms, maximum `5` ms), while $M$ falls from `43` to **36.35** and the `wrong` counter reaches **5.35** per run. A forgotten neighbour removes a send, so the fault reduces work instead of creating extra traffic; coverage suffers only when several forgotten edges line up and cut a node's last path.
+
+- **Byzantine (`C4_Byzantine`, Fig. F8):** A Byzantine node tells its neighbours that the whole network is covered, pruning their forwarding. Coverage is **1.00** at $b = 0.05$, then **0.989 ± 0.012** at $b = 0.1$ and **0.986 ± 0.012** at $b = 0.2$; **9 of 80** runs are incomplete. Completion time stays at `3.0–3.4` ms because the damage is coverage, not latency. $M$ falls from `43` to **36.75**, yet `controlBytes` stays essentially flat (`1,960 → 1,950` bytes): the Byzantine node also inflates $Z$ to all 22 IDs, so the surviving messages carry larger payloads.
+
+- **Comparison with H4:** Crashes remove capacity, loss removes copies after $Z$ was already updated, timing changes only the schedule, and response/Byzantine corrupt the forwarding decision itself. On Geant's redundant topology only crashes and loss materially reduce coverage; timing costs time, while response and Byzantine faults cost little coverage but shrink the message count and can strand isolated nodes.
+
 ### Notes
 
-- **Sanity checks:** All 307 runs pass $\sum \text{sent} = \sum \text{received} + \text{lost}$. In the reliable runs ($p = q = 0$), $\text{informed} = n$, $\text{duplicates} = M - (n - 1)$, and $n - 1 \le M \le 2m - (n - 1)$; all $(n, m)$ values match `manifest.csv`. All constant-delay reliable runs satisfy $T = \mathrm{ecc} \cdot d$, while the 30 `C2_RandomDelay` runs stay within $[\mathrm{ecc} \cdot 1\text{ ms},\ \mathrm{ecc} \cdot 10\text{ ms}]$.
+- **Sanity checks:** All **547 runs** pass $\sum \text{sent} = \sum \text{received} + \text{lost}$. In the reliable runs ($p = q = l = w = b = 0$), $\text{informed} = n$, $\text{duplicates} = M - (n - 1)$, and $n - 1 \le M \le 2m - (n - 1)$; all $(n, m)$ values match `manifest.csv`. All constant-delay reliable runs satisfy $T = \mathrm{ecc} \cdot d$, while the 30 `C2_RandomDelay` runs stay within $[\mathrm{ecc} \cdot 1\text{ ms},\ \mathrm{ecc} \cdot 10\text{ ms}]$. In the Step 7b campaigns no node crashes, so `coverageAll`, `coverageAlive` and `coverageReachable` coincide.
     
-- **Sampling & repetitions:** Campaigns `C1`–`C3` are deterministic ($k = 1$, one random graph at seed `1` per size); `C4` uses $k = 20$ paired seeds on Geant; `C2_RandomDelay` uses $k = 10$.
+- **Sampling & repetitions:** Campaigns `C1`–`C3` are deterministic ($k = 1$, one random graph at seed `1` per size); `C4` and the three Step 7b campaigns use $k = 20$ paired seeds on Geant; `C2_RandomDelay` uses $k = 10$.
+    
+- **Broadcast time in incomplete runs:** $T$ is defined only when every node is informed, so the `C4_Wrong` and `C4_Byzantine` time means at $w = 0.3$ and $b \ge 0.1$ are taken over the complete runs only ($k = 17$, $16$ and $15$). Coverage means use all 20 runs.
     
 - **Byte accounting & intervals:** Control data assumes **4 bytes** per node identifier (including lost transmissions). Confidence intervals are **95% Student-$t$** intervals around the mean.
