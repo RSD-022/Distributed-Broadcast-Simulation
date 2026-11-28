@@ -29,20 +29,43 @@ private:
 
     bool informed = false;
     simtime_t firstReception;
-    
+
+    // Fix 7: crash and message loss.
     bool crashed = false;
     double crashProb = 0;
     double lossProb = 0;
     long lost = 0;
+
+    // Step 7b: timing, response and Byzantine failures.
+    double lateProb = 0;      // chance that one copy is sent late
+    simtime_t lateDelay = 0;  // extra delay added to a late copy
+    long late = 0;
+
+    double wrongProb = 0;     // chance that the node forgets one neighbour
+    long wrong = 0;           // 1 if this node made the mistake
+
+    double byzProb = 0;       // chance that the node is Byzantine
+    bool byzantine = false;
 
 protected:
     virtual void initialize() override;
     virtual void handleMessage(cMessage *msg) override;
     virtual void finish() override;
     void sendWithLoss(DiffuseMessage *packet, int gateIndex);
+    int networkSize();
 };
 
 Define_Module(Node3);
+
+
+// Number of nodes in the network (needed by a Byzantine node).
+int Node3::networkSize()
+{
+    cModule *parent = getParentModule();
+    if (parent != nullptr && parent->getSubmodule("node", 0) != nullptr)
+        return parent->getSubmoduleVectorSize("node");
+    return getIndex() + 1;
+}
 
 
 void Node3::initialize()
@@ -70,11 +93,18 @@ void Node3::initialize()
     initiator = par("initiator").boolValue();
     crashProb = par("crashProb").doubleValue();
     lossProb = par("lossProb").doubleValue();
+    lateProb = par("lateProb").doubleValue();
+    lateDelay = par("lateDelay").doubleValue();
+    wrongProb = par("wrongProb").doubleValue();
+    byzProb = par("byzProb").doubleValue();
 
     if (!(crashProb >= 0 && crashProb <= 1) ||
-        !(lossProb >= 0 && lossProb <= 1)) {
+        !(lossProb >= 0 && lossProb <= 1) ||
+        !(lateProb >= 0 && lateProb <= 1) ||
+        !(wrongProb >= 0 && wrongProb <= 1) ||
+        !(byzProb >= 0 && byzProb <= 1)) {
         throw cRuntimeError(
-           "crashProb and lossProb must be between 0 and 1"
+           "all failure probabilities must be between 0 and 1"
         );
      }
 
@@ -86,6 +116,13 @@ void Node3::initialize()
         getDisplayString().setTagArg("i", 1, "gray");
         return;
     }
+
+    // Step 7b: a probability of 0 draws no random number, so older
+    // campaigns keep exactly the same results.
+    byzantine = !initiator &&
+        byzProb > 0 &&
+        uniform(0, 1) < byzProb;
+
     if (initiator) {
         // Fix 5: source is informed at simulation start.
         informed = true;
@@ -125,7 +162,7 @@ void Node3::handleMessage(cMessage *msg)
        delete msg;
        return;
     }
-    
+
     if (done) {
         duplicates++;
     }
@@ -159,9 +196,39 @@ void Node3::handleMessage(cMessage *msg)
             }
         }
 
+        // Step 7b, response failure: the node computes a wrong result.
+        // It forgets one neighbour that should have received the message,
+        // and it does not add that neighbour to Z either.
+        if (!missingZ.empty() &&
+            wrongProb > 0 &&
+            uniform(0, 1) < wrongProb) {
+            int r = intuniform(0, (int)missingZ.size() - 1);
+            missingZ.erase(missingZ.begin() + r);
+            wrong++;
+        }
+
         // Original logic: extend Z before sending copies.
         for (int k = 0; k < missingZ.size(); k++) {
             receivedMsg->appendZ(N[missingZ[k]]);
+        }
+
+        // Step 7b, Byzantine failure: the node sends contradictory
+        // information. It claims that every node of the network is
+        // already covered, so the receivers believe nobody needs a copy.
+        if (byzantine) {
+            int n = networkSize();
+            for (int id = 0; id < n; id++) {
+                bool present = false;
+                for (int j = 0; j < receivedMsg->getZArraySize(); j++) {
+                    if (receivedMsg->getZ(j) == id) {
+                        present = true;
+                        break;
+                    }
+                }
+                if (!present) {
+                    receivedMsg->appendZ(id);
+                }
+            }
         }
 
         for (int k = 0; k < missingZ.size(); k++) {
@@ -189,9 +256,17 @@ void Node3::sendWithLoss(
     sent++;
     zEntriesSent += packet->getZArraySize();
 
+    // Omission failure: the copy is never sent.
     if (lossProb > 0 && uniform(0, 1) < lossProb) {
         lost++;
         delete packet;
+        return;
+    }
+
+    // Timing failure: the copy is sent, but after an extra delay.
+    if (lateProb > 0 && uniform(0, 1) < lateProb) {
+        late++;
+        sendDelayed(packet, lateDelay, "gate$o", gateIndex);
         return;
     }
 
@@ -215,4 +290,9 @@ void Node3::finish()
     recordScalar("firstReceptionTime", arrivalTime, "s");
     recordScalar("crashed", crashed ? 1 : 0);
     recordScalar("lost", lost);
+
+    // Step 7b.
+    recordScalar("late", late);
+    recordScalar("wrong", wrong);
+    recordScalar("byzantine", byzantine ? 1 : 0);
 }
