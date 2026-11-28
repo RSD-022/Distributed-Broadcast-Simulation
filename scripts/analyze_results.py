@@ -700,7 +700,7 @@ def fig6(summary: pd.DataFrame) -> None:
     b.set_xlabel("late-copy probability $l$")
     b.set_ylabel("fraction of nodes informed")
     b.set_title("F6b. Coverage (no copies lost)")
-    b.set_ylim(0.9, 1.05)
+    b.set_ylim(0.9, 1.01)
     b.set_xticks([0, 0.1, 0.2, 0.3])
     b.legend(loc="lower left")
     save(fig, "F6.png")
@@ -722,7 +722,7 @@ def fig7(summary: pd.DataFrame) -> None:
     a.set_xlabel("forget-neighbour probability $w$")
     a.set_ylabel("fraction of nodes informed")
     a.set_title("F7a. Coverage (Geant, $k=20$)")
-    a.set_ylim(0.9, 1.05)
+    a.set_ylim(0.9, 1.01)
     a.set_xticks([0, 0.1, 0.2, 0.3])
     a.legend(loc="lower left")
 
@@ -764,7 +764,7 @@ def fig8(summary: pd.DataFrame) -> None:
     a.set_xlabel("Byzantine probability $b$")
     a.set_ylabel("fraction of nodes informed")
     a.set_title("F8a. Coverage (Geant, $k=20$)")
-    a.set_ylim(0.9, 1.05)
+    a.set_ylim(0.9, 1.01)
     a.set_xticks([0, 0.05, 0.1, 0.2])
     a.legend(loc="lower left")
 
