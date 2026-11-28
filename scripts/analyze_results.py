@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Step 8: data normalization, checks, summary tables, and figures F1-F5.
+"""Step 8: data normalization, checks, summary tables, and figures F1-F8.
 
 Reads  results/processed/C*.csv           (CSV-S exports, one scalar per row)
        data/topologies/manifest.csv       (n, m per topology)
@@ -45,6 +45,8 @@ SCALARS = [
     "firstReceptionTime",
     "crashed",
 ]
+# Step 7b adds these to every new export; older exports do not contain them.
+OPTIONAL_SCALARS = ["late", "wrong", "byzantine"]
 ATOL_MS = 1e-6
 
 # Okabe-Ito colour-blind-safe palette
@@ -100,7 +102,7 @@ def load_campaign(path: Path) -> pd.DataFrame:
         raw["topology"] = prefix
     raw["node"] = raw["module"].str.extract(r"node\[(\d+)\]", expand=False).astype(int)
 
-    unknown = set(raw["name"]) - set(SCALARS)
+    unknown = set(raw["name"]) - set(SCALARS) - set(OPTIONAL_SCALARS)
     check(not unknown, f"{campaign}: unexpected scalar names {sorted(unknown)}")
     dup = raw.duplicated(["run", "node", "name"])
     check(
@@ -112,10 +114,13 @@ def load_campaign(path: Path) -> pd.DataFrame:
     wide = raw.set_index(["run", "node", "name"])["value"].unstack("name")
     missing = set(SCALARS) - set(wide.columns)
     check(not missing, f"{campaign}: missing scalars {sorted(missing)}")
-    wide = wide[SCALARS].reset_index()
+    for name in OPTIONAL_SCALARS:
+        if name not in wide.columns:
+            wide[name] = 0.0
+    wide = wide[SCALARS + OPTIONAL_SCALARS].reset_index()
 
     meta_cols = ["run", "topology", "repetition"] + [
-        c for c in ("d", "p", "q", "src") if c in raw.columns
+        c for c in ("d", "p", "q", "l", "w", "b", "src") if c in raw.columns
     ]
     meta = raw[meta_cols].drop_duplicates("run")
     check(meta["run"].is_unique, f"{campaign}: a run has several parameter sets")
@@ -134,7 +139,10 @@ def load_campaign(path: Path) -> pd.DataFrame:
         df["delay_model"] = "constant"
     df["crash_prob"] = df["p"].astype(float) if "p" in df else 0.0
     df["loss_prob"] = df["q"].astype(float) if "q" in df else 0.0
-    return df.drop(columns=[c for c in ("d", "p", "q", "src") if c in df])
+    df["late_prob"] = df["l"].astype(float) if "l" in df else 0.0
+    df["wrong_prob"] = df["w"].astype(float) if "w" in df else 0.0
+    df["byz_prob"] = df["b"].astype(float) if "b" in df else 0.0
+    return df.drop(columns=[c for c in ("d", "p", "q", "l", "w", "b", "src") if c in df])
 
 
 # --------------------------------------------------------------------------
@@ -237,10 +245,16 @@ def compute_runs(nodes: pd.DataFrame, graphs, manifest: pd.DataFrame) -> pd.Data
             "delay_model": first["delay_model"],
             "crash_prob": first["crash_prob"],
             "loss_prob": first["loss_prob"],
+            "late_prob": first["late_prob"],
+            "wrong_prob": first["wrong_prob"],
+            "byz_prob": first["byz_prob"],
             "messages": g["sent"].sum(),
             "received": g["received"].sum(),
             "duplicates": g["duplicates"].sum(),
             "lost": g["lost"].sum(),
+            "late": g["late"].sum(),
+            "wrong": g["wrong"].sum(),
+            "byzantine": g["byzantine"].sum(),
             "zEntriesSent": g["zEntriesSent"].sum(),
             "informed": int(informed.sum()),
             "crashed": int((~alive).sum()),
@@ -268,7 +282,13 @@ def sanity_checks(runs: pd.DataFrame, nodes: pd.DataFrame) -> None:
         bad[["run", "messages", "received", "lost"]].to_dict("records"),
     )
 
-    reliable = (runs["crash_prob"] == 0) & (runs["loss_prob"] == 0)
+    reliable = (
+        (runs["crash_prob"] == 0)
+        & (runs["loss_prob"] == 0)
+        & (runs["late_prob"] == 0)
+        & (runs["wrong_prob"] == 0)
+        & (runs["byz_prob"] == 0)
+    )
     bad = runs[reliable & (runs["informed"] != runs["n"])]
     check(bad.empty, "informed != n in a reliable run", bad[["run", "informed", "n"]].to_dict("records"))
     check((runs.loc[reliable, "lost"] == 0).all(), "lost > 0 in a reliable run")
@@ -342,6 +362,12 @@ def parameter_of(r: pd.Series) -> tuple[str, float, str]:
         return "p", r["crash_prob"], f"p={r['crash_prob']:g}"
     if c == "C4_Loss":
         return "q", r["loss_prob"], f"q={r['loss_prob']:g}"
+    if c == "C4_Late":
+        return "l", r["late_prob"], f"l={r['late_prob']:g}"
+    if c == "C4_Wrong":
+        return "w", r["wrong_prob"], f"w={r['wrong_prob']:g}"
+    if c == "C4_Byzantine":
+        return "b", r["byz_prob"], f"b={r['byz_prob']:g}"
     raise CheckError(f"no parameter rule for campaign {c}")
 
 
@@ -350,6 +376,9 @@ AGG_METRICS = [
     "received",
     "duplicates",
     "lost",
+    "late",
+    "wrong",
+    "byzantine",
     "zEntriesSent",
     "controlBytes",
     "bytesPerMessage",
@@ -402,7 +431,7 @@ def get(summary: pd.DataFrame, campaign: str, metric: str, topology: str | None 
 
 
 # --------------------------------------------------------------------------
-# 8. Figures F1-F5
+# 8. Figures F1-F8
 # --------------------------------------------------------------------------
 def style() -> None:
     plt.rcParams.update(
@@ -639,6 +668,128 @@ def fig5(runs: pd.DataFrame) -> None:
     save(fig, "F5.png")
 
 
+def fig6(summary: pd.DataFrame) -> None:
+    """F6 (C4_Late): timing failure delays dissemination but keeps coverage."""
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10, 4.2))
+    t = get(summary, "C4_Late", "broadcastTimeMs")
+    a.errorbar(
+        t["param_value"],
+        t["mean"],
+        yerr=t["ci95"].fillna(0),
+        marker="o",
+        color="#D55E00",
+        capsize=4,
+        label="mean $\\pm$ 95% CI",
+    )
+    a.set_xlabel("late-copy probability $l$")
+    a.set_ylabel("broadcast time $T$ (ms)")
+    a.set_title("F6a. Dissemination time (Geant, $k=20$)")
+    a.set_xticks([0, 0.1, 0.2, 0.3])
+    a.legend()
+
+    f = get(summary, "C4_Late", "coverageAll")
+    b.errorbar(
+        f["param_value"],
+        f["mean"],
+        yerr=f["ci95"].fillna(0),
+        color="#D55E00",
+        marker="o",
+        capsize=4,
+        label="coverageAll (= Alive = Reachable)",
+    )
+    b.set_xlabel("late-copy probability $l$")
+    b.set_ylabel("fraction of nodes informed")
+    b.set_title("F6b. Coverage (no copies lost)")
+    b.set_ylim(0.9, 1.05)
+    b.set_xticks([0, 0.1, 0.2, 0.3])
+    b.legend(loc="lower left")
+    save(fig, "F6.png")
+
+
+def fig7(summary: pd.DataFrame) -> None:
+    """F7 (C4_Wrong): response failure vs coverage and message count."""
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10, 4.2))
+    f = get(summary, "C4_Wrong", "coverageAll")
+    a.errorbar(
+        f["param_value"],
+        f["mean"],
+        yerr=f["ci95"].fillna(0),
+        color="#D55E00",
+        marker="o",
+        capsize=4,
+        label="coverageAll (= Alive = Reachable)",
+    )
+    a.set_xlabel("forget-neighbour probability $w$")
+    a.set_ylabel("fraction of nodes informed")
+    a.set_title("F7a. Coverage (Geant, $k=20$)")
+    a.set_ylim(0.9, 1.05)
+    a.set_xticks([0, 0.1, 0.2, 0.3])
+    a.legend(loc="lower left")
+
+    for metric, lab, col, mk in [
+        ("messages", "messages $M$", "#0072B2", "s"),
+        ("wrong", "forgotten neighbours", "#D55E00", "o"),
+    ]:
+        f = get(summary, "C4_Wrong", metric)
+        b.errorbar(
+            f["param_value"],
+            f["mean"],
+            yerr=f["ci95"].fillna(0),
+            marker=mk,
+            color=col,
+            capsize=4,
+            label=lab,
+        )
+    b.set_xlabel("forget-neighbour probability $w$")
+    b.set_ylabel("count per run")
+    b.set_title("F7b. Transmission count")
+    b.set_xticks([0, 0.1, 0.2, 0.3])
+    b.legend()
+    save(fig, "F7.png")
+
+
+def fig8(summary: pd.DataFrame) -> None:
+    """F8 (C4_Byzantine): Byzantine failure vs coverage and message count."""
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10, 4.2))
+    f = get(summary, "C4_Byzantine", "coverageAll")
+    a.errorbar(
+        f["param_value"],
+        f["mean"],
+        yerr=f["ci95"].fillna(0),
+        color="#D55E00",
+        marker="o",
+        capsize=4,
+        label="coverageAll (= Alive = Reachable)",
+    )
+    a.set_xlabel("Byzantine probability $b$")
+    a.set_ylabel("fraction of nodes informed")
+    a.set_title("F8a. Coverage (Geant, $k=20$)")
+    a.set_ylim(0.9, 1.05)
+    a.set_xticks([0, 0.05, 0.1, 0.2])
+    a.legend(loc="lower left")
+
+    for metric, lab, col, mk in [
+        ("messages", "messages $M$", "#0072B2", "s"),
+        ("byzantine", "Byzantine nodes", "#D55E00", "o"),
+    ]:
+        f = get(summary, "C4_Byzantine", metric)
+        b.errorbar(
+            f["param_value"],
+            f["mean"],
+            yerr=f["ci95"].fillna(0),
+            marker=mk,
+            color=col,
+            capsize=4,
+            label=lab,
+        )
+    b.set_xlabel("Byzantine probability $b$")
+    b.set_ylabel("count per run")
+    b.set_title("F8b. Transmission count")
+    b.set_xticks([0, 0.05, 0.1, 0.2])
+    b.legend()
+    save(fig, "F8.png")
+
+
 # --------------------------------------------------------------------------
 # Main entry point
 # --------------------------------------------------------------------------
@@ -664,6 +815,9 @@ def main() -> int:
     fig3(summary, runs)
     fig4(summary)
     fig5(runs)
+    fig6(summary)
+    fig7(summary)
+    fig8(summary)
 
     print(f"{len(files)} campaigns, {runs['run'].nunique()} runs, {len(nodes)} (run, node) rows")
     print("all sanity checks passed")

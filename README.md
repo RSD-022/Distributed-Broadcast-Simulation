@@ -46,7 +46,7 @@ Distributed-Broadcast-Simulation/
 │   └── DiffuseMessage.msg    # broadcast message carrying the control set Z
 ├── simulations/
 │   ├── omnetpp.ini           # run configurations
-│   ├── campaigns.ini         # parameter sweeps for campaigns C1–C4
+│   ├── campaigns.ini         # parameter sweeps for campaigns C1–C4 and Step 7b
 │   ├── Network3.ned          # 9-node lab network, the reference run
 │   ├── validation/           # test networks V1–V7 (Single, Line6, Tree7, Ring4, Cyclic6, Gaps)
 │   ├── synthetic/            # line, ring, tree, grid, complete, random
@@ -61,14 +61,14 @@ Distributed-Broadcast-Simulation/
 │   ├── sum_scalars.py        # prints totals from one exported CSV-S file
 │   ├── generate_topologies.py # builds synthetic topologies, .edges, and _nodes.csv
 │   ├── generate_real_topology.py # converts SNDlib topologies to NED, .edges, and _nodes.csv
-│   ├── run_campaign.sh       # executes batch simulation campaigns C1–C4
+│   ├── run_campaign.sh       # executes batch simulation campaigns
 │   ├── export_results.sh     # exports raw .sca files to results/processed/*.csv
-│   └── analyze_results.py    # validates data, aggregates runs, and generates figures F1–F5
+│   └── analyze_results.py    # validates data, aggregates runs, and generates figures F1–F8
 ├── tests/                    # hand traces, validation results, and failure test logs
 ├── results/
 │   ├── processed/            # exported campaign CSV-S files plus nodes.csv, runs.csv, summary.csv
-│   ├── figures/              # generated plots F1.png–F5.png
-│   └── interpretation.md     # analysis of hypotheses H1–H5
+│   ├── figures/              # generated plots F1.png–F8.png
+│   └── interpretation.md     # analysis of hypotheses H1–H6
 ├── docs/                     # specification, methodology, AI usage log
 ├── report/                   # planned: 3–5 page report
 └── presentation/             # planned: slides and demo material
@@ -141,10 +141,26 @@ deactivate
 
 `results/interpretation.md` is hand-written with AI assistance; the script does not regenerate it.
 
+### Step 7b failure campaigns
+
+The three failure campaigns were run on OMNeT++ 6.5.0 with batch name `step7b-01` and exported into the same directory:
+
+```bash
+scripts/run_campaign.sh C4_Late      step7b-01
+scripts/run_campaign.sh C4_Wrong     step7b-01
+scripts/run_campaign.sh C4_Byzantine step7b-01
+
+scripts/export_results.sh C4_Late      step7b-01
+scripts/export_results.sh C4_Wrong     step7b-01
+scripts/export_results.sh C4_Byzantine step7b-01
+```
+
+Each campaign has 80 runs (four parameter levels × 20 repetitions) on Geant. The analysis picks up `results/processed/C4_Late.csv`, `C4_Wrong.csv` and `C4_Byzantine.csv` automatically and draws F6–F8.
+
 Expected output:
 
-- Terminal prints: `8 campaigns, 307 runs, 8820 (run, node) rows` followed by `all sanity checks passed`.
+- Terminal prints: `11 campaigns, 547 runs, 14100 (run, node) rows` followed by `all sanity checks passed`.
     
 - Regenerated tables: `results/processed/nodes.csv`, `results/processed/runs.csv`, and `results/processed/summary.csv`.
     
-- Regenerated figures: `results/figures/F1.png` through `results/figures/F5.png`.
+- Regenerated figures: `results/figures/F1.png` through `results/figures/F8.png`.
