@@ -58,6 +58,7 @@ Distributed-Broadcast-Simulation/
 ├── scripts/
 │   ├── summary.sh            # quick scalar inspection helper
 │   ├── run_validation.sh     # runs V1–V7 validation suite
+│   ├── sum_scalars.py        # prints totals from one exported CSV-S file
 │   ├── generate_topologies.py # builds synthetic topologies, .edges, and _nodes.csv
 │   ├── generate_real_topology.py # converts SNDlib topologies to NED, .edges, and _nodes.csv
 │   ├── run_campaign.sh       # executes batch simulation campaigns C1–C4
@@ -75,11 +76,10 @@ Distributed-Broadcast-Simulation/
 
 ## Build and run
 
-Requires OMNeT++ 6.3.0 or later (also tested with 6.4.0). Activate it in every new terminal first:
-
+Requires OMNeT++ 6.3.0 or later. This repository was last built with 6.5.0. Activate your installation in every new terminal first:
 
 ```bash
-source ~/omnetpp-6.3.0/setenv
+source ~/omnetpp-6.5.0/setenv   # adjust to your installed version
 ```
 
 Build from the root directory (`make makefiles` generates `src/Makefile`, needed once per clone):
@@ -119,7 +119,7 @@ pip install -r requirements.txt
 
 after that :
 
-```Bash
+```bash
 source .venv/bin/activate
 python3 scripts/analyze_results.py
 ```
@@ -134,16 +134,16 @@ python3 scripts/analyze_results.py
 
 to exit the environment :
 
-```Bash
+```bash
 deactivate
 ```
 
 
-`results/interpretation.md` is a made by an llm for conveniency purposes
+`results/interpretation.md` is hand-written with AI assistance; the script does not regenerate it.
 
 Expected output:
 
-- Terminal prints: `8 campaigns, 307 runs, 70560 (run, node) rows` followed by `all sanity checks passed`.
+- Terminal prints: `8 campaigns, 307 runs, 8820 (run, node) rows` followed by `all sanity checks passed`.
     
 - Regenerated tables: `results/processed/nodes.csv`, `results/processed/runs.csv`, and `results/processed/summary.csv`.
     

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the validation suite V1-V7 in Cmdenv and prints one summary line per run.
-# Usage, from the repository root, after `source ~/omnetpp-6.3.0/setenv` and `make`:
+# Usage, from the repository root, after `source ~/omnetpp-6.5.0/setenv` (adjust the version) and `make`:
 #   scripts/run_validation.sh            # all validation configs
 #   scripts/run_validation.sh V4_Ring4   # selected configs only
 # Compare the output with the Expected column in tests/validation_results.md.
