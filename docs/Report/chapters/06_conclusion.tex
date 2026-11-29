@@ -1,0 +1,36 @@
+\chapter*{General Conclusion and Future Work}
+\addcontentsline{toc}{chapter}{General Conclusion and Future Work}
+\markboth{General Conclusion and Future Work}{}
+
+\section*{Summary of the Work}
+This project measured the Diffuse-v3 broadcast algorithm rather than proposing a
+new one. The algorithm was implemented in OMNeT++, extended with five failure
+models, validated on seven hand-computed graphs, and exercised in \num{547} runs
+over twenty-seven topologies; Diffuse Lab packaged the workflow into a desktop
+application.
+
+The results support the six hypotheses. Connectivity changes the message count
+non-monotonically: at $n=100$ it ranges from 99 to 714, and the complete graph
+sends only $n-1$ messages despite its quadratic number of edges. Delay scales
+the completion time linearly, and with a constant delay every run satisfies
+$T=\mathrm{ecc}(s)\cdot d$. Crashes leave uninformed survivors disconnected,
+whereas loss leaves neighbours marked as covered with no retry. The set $Z$
+trades transmissions for payload size, and timing faults cost time whereas
+response and Byzantine faults cost coverage.
+
+\section*{Limitations}
+Links carry propagation delay only, with no bandwidth, queueing or MAC layer, so
+the results describe the algorithm and the graph, not a deployed network. The
+corpus contains one random graph per size, one broadcast per run, and the failure
+campaigns are restricted to Geant with $k=20$, so H6 remains exploratory.
+
+\section*{Future Work}
+The model could add a data rate, a queue and a MAC layer, so that the trade-off
+between packet count and payload size becomes time and energy. The corpus could
+include more random instances per size and more real networks, and the failure
+study could be repeated on sparse topologies. Diffuse Lab could compare several
+algorithms side by side.
+
+Diffuse-v3 is efficient when $Z$ is correct and fragile when it is not. The
+project makes that sentence measurable: the model, the campaigns, the checks and
+the tool reproduce it.

@@ -1,0 +1,101 @@
+%==========================================================================
+%  preamble.tex  -  packages and settings, loaded ONCE from main.tex
+%  Adapted from the Intelligent Firewall Traffic Analyzer report.
+%  Rules: no report text here. Do NOT load babel (EmpMemoire.cls does).
+%  Load each package once. hyperref stays near the end.
+%  Do not name your own macros \N \R \Z \Q \C \F \K \L (the class uses them).
+%==========================================================================
+
+% ---- Used by EmpMemoire.cls (header box, chapter box) but not loaded by it
+\usepackage{boxedminipage}
+
+% ---- Fonts and encoding
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+% ---- Maths
+\usepackage{amsmath,amssymb}
+
+% ---- French number format: \num{65532} -> 65 532 ; \num{0.94} -> 0,94
+%      Keep it: the school template expects it. Write \num{547} etc.
+\usepackage{siunitx}
+\sisetup{locale=FR}
+
+% ---- Images, colours, tables
+\usepackage{graphicx}
+% figures/ is local (screenshots, diagrams); ../../results/figures/ is the
+% folder already produced by scripts/analyze_results.py (F1.png ... F8.png).
+\graphicspath{{figures/}{frontmatter/}{../../results/figures/}}
+\usepackage[table]{xcolor}
+\usepackage{array,tabularx,longtable,multirow}
+
+% ---- Simple diagrams
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+
+% ---- Code / pseudocode listings (short snippets only, no accents in code)
+\usepackage{listings}
+\lstdefinestyle{pystyle}{
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue!60!black},
+  commentstyle=\color{gray},
+  stringstyle=\color{red!50!black},
+  backgroundcolor=\color{gray!8},
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=5pt,
+  frame=single, breaklines=true, captionpos=b,
+  showstringspaces=false, tabsize=2
+}
+\lstset{style=pystyle}
+
+% ---- Acronyms: \ac{CI} = full name + (CI) on first use, then CI
+\usepackage[printonlyused]{acronym}
+
+% ---- Running header: boxed "EMP" on the left, chapter title on the right
+\renewcommand{\chaptermark}[1]{\markboth{Chapter \thechapter. #1}{}}
+\fancyhead[L]{\begin{boxedminipage}{16.2cm}\small EMP\hfill\small\leftmark\end{boxedminipage}}
+
+% ---- Table of contents depth (chapter, section, subsection)
+\setcounter{tocdepth}{2}
+
+% ---- Drafting helper: shows a red marker. Search "TODO" before submitting.
+\newcommand{\TODO}[1]{\textbf{\textcolor{red}{[TODO: #1]}}}
+% To hide every marker at once, replace the line above by:
+% \newcommand{\TODO}[1]{}
+
+% ---- Placeholder for a figure that is not captured yet (keeps the layout).
+% Usage: \figtodo{0.8\linewidth}{Screenshot of the Simulate page}
+\newcommand{\figtodo}[2]{%
+  \fbox{\begin{minipage}[c][0.28\textheight][c]{#1}
+    \centering\color{gray}\small #2
+  \end{minipage}}}
+
+% ---- hyperref: keep near the end. Student codes only in the PDF metadata.
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Diffuse Lab - Simulation and Evaluation of the Diffuse-v3 Broadcast Algorithm},
+  pdfauthor={Networks and Distributed Systems Project Team}
+}
+
+\usepackage{setspace}
+% The school class sets 1.4 line spacing, which is sized for a long memoir.
+% A 15-page report needs a denser setting; 1.18 keeps the page readable.
+% Delete the next line to restore the class default (the report grows by ~4 pages).
+\linespread{1.18}
+
+% ---- Table caption spacing
+\usepackage{caption}
+\captionsetup[table]{skip=3pt}
+\renewcommand{\arraystretch}{0.92}
+
+% ---- Global table-note command (same as the inspiration report)
+\newcommand{\tablenote}[1]{%
+    \par\vspace{0.6em}%
+    \noindent
+    \begin{minipage}{0.96\linewidth}
+        \footnotesize
+        #1
+    \end{minipage}%
+}
+
+\usepackage{placeins}

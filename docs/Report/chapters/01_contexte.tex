@@ -1,0 +1,74 @@
+\chapter{Context and Problem Statement}
+\label{chap:contexte}
+
+A broadcast delivers one message from a source to every node of a network. This
+chapter explains why naive broadcast is expensive, how informed broadcast
+reduces the cost, and which questions about Diffuse-v3 the project answers.
+
+\section{Broadcast in Distributed Systems}
+A broadcast protocol must be \emph{reliable}, so that every reachable node is
+informed, and \emph{efficient}, so that it does not spend more messages or time
+than necessary. Flooding satisfies reliability trivially but costs up to $2m$
+transmissions, which is quadratic in $n$ on a complete
+graph~\cite{ni1999broadcast}. Four families reduce this cost: \ac{RPF} builds a
+broadcast tree from routing state~\cite{dalal1978reverse};
+connected-dominating-set and multipoint-relay schemes elect a subset of
+relays~\cite{wu1999calculating,qayyum2002multipoint}; gossip protocols forward
+with a probability and rely on
+redundancy~\cite{demers1987epidemic,segall1983distributed}; and self-pruning
+protocols let each copy carry the list of nodes already
+covered~\cite{hedetniemi1988survey}. Diffuse-v3 belongs to the last family: no
+node is elected in advance, and the knowledge is built during the broadcast.
+
+\section{The Diffuse-v3 Principle}
+A message is a pair $(\mathit{data}, Z)$, where $Z$ is a set of node identifiers.
+The initiator $s$ starts with $Z=\{s\}\cup N(s)$ and sends one copy to every
+neighbour. A node $u$ that receives a copy for the first time computes the
+neighbours absent from $Z$, adds them, and sends the extended copy to each of
+them. Any later copy is a duplicate and is discarded. The set $Z$ is therefore a
+compact summary of the part of the network already covered.
+
+The mechanism has two opposite effects. It suppresses transmissions that
+flooding would perform, which is most visible on dense graphs, but $Z$ grows as
+the message travels and the algorithm depends on its correctness: a stale,
+forgotten or falsified entry can leave a reachable node uninformed.
+
+\section{Problem Statement and Hypotheses}
+Let $G=(V,E)$ be a connected undirected graph with $n$ nodes and $m$ edges, let
+$s$ be the initiator, and let every link have a delay. A run produces the number
+of attempted transmissions $M$, the dissemination time $T$ (the last
+first-reception time), the fraction of informed nodes, and the control volume
+carried in $Z$. The problem is to characterise how these quantities depend on
+the topology, the delay, the initiator and the faults, and to decide whether the
+reduction in $M$ is worth the increase in control data.
+
+The study tests six hypotheses:
+\begin{itemize}
+  \item[$-$] \textbf{H1 (connectivity).} For a fixed $n$, changing the topology
+        changes the number of messages.
+  \item[$-$] \textbf{H2 (delay).} Increasing the delay increases $T$.
+  \item[$-$] \textbf{H3 (initiator).} The initiator's position influences $T$,
+        particularly on long paths.
+  \item[$-$] \textbf{H4 (crash and loss).} Crashes and message loss reduce the
+        proportion of reachable nodes that receive the broadcast.
+  \item[$-$] \textbf{H5 (trade-off).} The benefit of $Z$ trades the number of
+        transmissions against the size of the messages.
+  \item[$-$] \textbf{H6 (fault semantics).} Timing faults increase $T$ without
+        reducing coverage, whereas response and Byzantine faults can leave
+        reachable nodes uninformed.
+\end{itemize}
+H1 to H5 form the planned study; H6 is an exploratory extension added after the
+Step~7b fault models were implemented.
+
+\section{Scope and Related Work}
+The model represents \emph{propagation delay only}: links have no data rate,
+queue or MAC layer, so the results concern the algorithm and the graph, not a
+network technology. There is one broadcast per run, started by one initiator,
+and no termination detection: the simulation stops when the event queue is
+empty. Bandwidth, energy, mobility and concurrent broadcasts are out of scope.
+
+Unlike the protocols above, the project does not propose a new algorithm: it
+measures one. The real topologies come from SNDlib~\cite{orlowski2010sndlib},
+the simulator is OMNeT++~\cite{varga2008omnet}, and Byzantine faults follow
+Lamport et al.~\cite{lamport1982byzantine}, simplified here to a lie about $Z$.
+Chapter~\ref{chap:fondements} presents the model, the algorithm and the metrics.
