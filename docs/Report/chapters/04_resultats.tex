@@ -1,0 +1,186 @@
+\chapter{Results and Discussion}
+\label{chap:resultats}
+
+\section{Overview}
+The \num{547} runs pass every check of Section~\ref{sec:checks}: conservation
+holds, the reliable runs satisfy the message bounds and
+$T=\mathrm{ecc}(s)\cdot d$, and the level-zero Step~7b runs reproduce the crash
+baseline exactly. Table~\ref{tab:verdicts} summarises the outcome.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Summary of the six hypotheses}
+  \label{tab:verdicts}
+  \small
+  \begin{tabularx}{\linewidth}{|l|X|l|}
+    \hline
+    \textbf{Hyp.} & \textbf{Main evidence} & \textbf{Verdict} \\
+    \hline
+    H1 & $M$ spans \num{99} to \num{714} at $n=100$; complete graphs send $n-1$ & Supported, non-monotonic \\
+    \hline
+    H2 & $T$ scales by 10 when $d$ scales by 10; $T=\mathrm{ecc}(s)\cdot d$ & Supported \\
+    \hline
+    H3 & $T$ follows initiator eccentricity with correlation 1.00 & Supported \\
+    \hline
+    H4 & Crash $p=0.3$: $\mathrm{coverageAll}=0.64$; loss $q=0.2$: $0.85$ & Supported, distinct mechanisms \\
+    \hline
+    H5 & Same $M$ on complete and tree, 9.4$\times$ more control bytes on complete & Supported \\
+    \hline
+    H6 & Timing raises $T$ only; response and Byzantine lower coverage & Supported on Geant \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\section{H1: Connectivity Changes the Message Count}
+At $n=100$, the message count ranges from \num{99} on the line, tree and complete
+graphs to \num{714} on the random graph, a factor of 7.2
+(Figure~\ref{fig:h1}). More edges do not imply more messages: the complete graph
+has $m=\num{4950}$ edges yet sends only $M=n-1$, because the initiator's first
+copy already contains every identifier. The ring adds one cycle and sends
+$M=n+1$ with two duplicate receptions. At $n=100$, the grid sends \num{252}
+messages against a bound of \num{261}, with \num{153} duplicate arrivals, and the
+random graph sends \num{714} against \num{849}, with \num{615} duplicates. The
+real networks sit between the extremes (Table~\ref{tab:real}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.52\linewidth]{F1}
+  \caption{Messages sent versus network size for the six synthetic families
+           (initiator 0, 1 ms links)}
+  \label{fig:h1}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Real networks at 1 ms, initiator 0}
+  \label{tab:real}
+  \small
+  \begin{tabular}{|l|r|r|r|r|r|r|}
+    \hline
+    \textbf{Network} & $n$ & $m$ & $M$ & \textbf{Bound} $2m-(n-1)$ & $T$ (ms) & \textbf{Control (B)} \\
+    \hline
+    Abilene   & 12 & 15 & 17  & 19  & 5 & 488 \\
+    Geant     & 22 & 36 & 43  & 51  & 3 & \num{1960} \\
+    Germany50 & 50 & 88 & 104 & 127 & 8 & \num{6060} \\
+    \hline
+  \end{tabular}
+  \tablenote{Values from \texttt{results/interpretation.md}. Control bytes assume four bytes per identifier.}
+\end{table}
+
+\section{H2: Delay Increases the Broadcast Time}
+With constant delays of 1, 5 and 10 ms, the completion time scales exactly by ten:
+Abilene goes from 5 to 25 to 50 ms, Geant from 3 to 15 to 30 ms, and Germany50
+from 8 to 40 to 80 ms (Figure~\ref{fig:h2}a), and every run satisfies
+$T=\mathrm{ecc}(s)\cdot d$. With $d\sim U(1,10)$ ms and $k=10$, the mean times are
+$23.9\pm4.8$ ms on Abilene, $18.6\pm1.6$ ms on Geant and $36.6\pm2.2$ ms on
+Germany50. Every run stays inside the theoretical interval, but the exact
+relation no longer holds: completion depends on the fastest path to the last
+informed node.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.74\linewidth]{F2}
+  \caption{Broadcast time versus delay: (a) constant delay, (b) random delay
+           $U(1,10)$ ms with 95\,\% confidence intervals}
+  \label{fig:h2}
+\end{figure}
+
+\section{H3: The Initiator Position Matters}
+Across all initiators and the three real networks, $T$ matches the initiator
+eccentricity with a correlation of 1.00 (Figure~\ref{fig:h3}). Abilene and Geant
+stay between 3 and 5 ms, while Germany50 spans 5 to 9 ms, the largest spread
+because its diameter is larger. The penalty of a peripheral initiator is
+therefore $(\mathrm{diam}-\mathrm{rad})\cdot d$. The initiator also shifts $M$
+slightly: 16--17 on Abilene, 36--44 on Geant and 96--104 on Germany50.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.46\linewidth]{F3}
+  \caption{Broadcast time versus initiator eccentricity on 1 ms links; the
+           dashed line is $T=\mathrm{ecc}\cdot d$}
+  \label{fig:h3}
+\end{figure}
+
+\section{H4: Crashes and Loss Reduce Coverage}
+The two faults reduce coverage for different reasons (Figure~\ref{fig:h4}). With
+crashes at $p=0.3$, $\mathrm{coverageAll}$ falls to $0.64\pm0.07$, largely
+because crashed nodes remain in the denominator, while
+$\mathrm{coverageAlive}=0.94\pm0.04$ and $\mathrm{coverageReachable}=1.00$: the
+uninformed survivors are disconnected, not missed.
+
+With loss at $q=0.2$, all three measures coincide and coverage falls to
+$0.85\pm0.08$ (standard deviation 0.18); only 10\,\% of runs reach full coverage,
+against 60\,\% at $q=0.05$. A sender adds a neighbour to $Z$ before the copy can
+be dropped, so a lost copy leaves that neighbour marked as covered, with no retry
+and no backup forwarder. This removes the loss resilience of plain flooding.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.74\linewidth]{F4}
+  \caption{Coverage under (a) node crashes and (b) message loss on Geant,
+           $k=20$}
+  \label{fig:h4}
+\end{figure}
+
+\section{H5: Transmission Count versus Message Size}
+The complete graph and the tree at $n=100$ both send $M=99$ messages, but the
+complete graph carries about 100 identifiers per message (\num{39600} control
+bytes) against 10.7 on the tree (\num{4232} bytes), as shown in
+Figure~\ref{fig:h5}. Relative to the flooding bound, $Z$ cuts transmissions by
+99\,\% on the complete graph and 16\,\% on the random graph, at the cost of larger
+payloads. Control bytes peak on the random graph (\num{83140} bytes); on the real
+networks the overhead is 488 bytes on Abilene, \num{1960} on Geant and \num{6060}
+on Germany50. Without a bandwidth model, whether $Z$ is favourable depends on the
+relative cost of a packet and a byte.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.64\linewidth]{F5}
+  \caption{(a) Messages sent and (b) control data versus the number of edges}
+  \label{fig:h5}
+\end{figure}
+
+\section{H6: Timing, Response and Byzantine Faults}
+None of the three Step~7b campaigns crashes nodes or drops packets, so the three
+coverage measures coincide (Figure~\ref{fig:h6}). Timing faults (a) leave
+coverage at 1.00 in all 80 runs, because late copies still arrive, but $T$ rises
+from 3.0 ms at $l=0$ to $42.1\pm9.3$, $50.0\pm9.1$ and $65.3\pm12.8$ ms at
+$l=0.1,0.2,0.3$; with \texttt{lateDelay}=50 ms, two late copies on the slowest
+route move the maximum to 102--103 ms. $M$ falls modestly from 43 to 38.9.
+
+Response faults (b) are largely repaired by the remaining paths. Coverage stays
+at 1.00 for $w\le0.2$ and drops to $0.993\pm0.008$ at $w=0.3$, where 3 of 20 runs
+leave one node uninformed; $T$ stays near 3.0--3.35 ms, $M$ falls from 43 to
+36.35 and the \texttt{wrong} counter reaches 5.35 per run. A forgotten neighbour
+removes a send, so the fault reduces work instead of creating traffic.
+
+Byzantine faults (c) prune the forwarding of the neighbours of the faulty node.
+Coverage is 1.00 at $b=0.05$, then $0.989\pm0.012$ at $b=0.1$ and
+$0.986\pm0.012$ at $b=0.2$; 9 of 80 runs are incomplete. $T$ stays at 3.0--3.4 ms,
+and $M$ falls from 43 to 36.75, yet control bytes stay almost flat (\num{1960} to
+\num{1950}), because the Byzantine node inflates $Z$ to every identifier.
+
+Across the three campaigns, the fault that costs time preserves coverage, and
+the faults that cost coverage reduce the work: the lower $M$ of the response and
+Byzantine runs is a symptom of missing forwarding, not a gain in efficiency.
+
+\section{Discussion}
+The cost of Diffuse-v3 is governed by cycles, not by edge count: trees, lines and
+complete graphs all send $n-1$ messages, while rings, grids and random graphs pay
+for redundant paths. Efficiency and robustness rest on the same object. When $Z$
+is correct, it suppresses redundant sends; when a copy is lost, a neighbour is
+forgotten or an entry is falsified, the same mechanism prevents repair. A smaller
+$M$ is therefore not a gain by itself: in the response and Byzantine campaigns it
+falls \emph{because} nodes forward less, and the saving comes with incomplete
+runs. The results are limited to one algorithm, one broadcast per run,
+propagation delay only, and one random graph per size.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.62\linewidth]{F6}\\[2pt]
+  \includegraphics[width=0.62\linewidth]{F7}\\[2pt]
+  \includegraphics[width=0.62\linewidth]{F8}
+  \caption{Step~7b faults on Geant, $k=20$: (a) timing, (b) response,
+           (c) Byzantine}
+  \label{fig:h6}
+\end{figure}

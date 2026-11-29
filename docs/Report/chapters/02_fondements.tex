@@ -1,0 +1,102 @@
+\chapter{Theoretical Foundations and System Model}
+\label{chap:fondements}
+
+This chapter fixes the graph model, the Diffuse-v3 rules, the bounds used as
+checks, the five faults and the metrics reported in
+Chapter~\ref{chap:resultats}.
+
+\section{Graph Model and Notation}
+A topology is a connected undirected graph $G=(V,E)$ with $n=|V|$ nodes and
+$m=|E|$ edges. The neighbours of $u$ are $N(u)=\{v:\{u,v\}\in E\}$, and
+$\mathrm{hops}(u,v)$ is the number of edges on a shortest path. For a source $s$,
+\begin{equation}
+  \mathrm{ecc}(s)=\max_{v\in V}\mathrm{hops}(s,v),\qquad
+  \mathrm{rad}(G)=\min_{s}\mathrm{ecc}(s),\qquad
+  \mathrm{diam}(G)=\max_{s}\mathrm{ecc}(s).
+  \label{eq:graph-metrics}
+\end{equation}
+With a constant delay, the completion time is governed by $\mathrm{ecc}(s)$
+(Section~\ref{sec:invariants}).
+
+\section{The Diffuse-v3 Algorithm}\label{sec:diffuse}
+A message carries a payload and a control set $Z\subseteq V$. The rules are given
+in Listing~\ref{lst:diffuse}: a node that receives a copy for the first time
+extends $Z$ with its own identifier and the missing neighbours, sends to exactly
+those neighbours, and discards later copies.
+
+\begin{lstlisting}[numbers=none,keywordstyle=\color{black},
+                   basicstyle=\ttfamily\footnotesize,aboveskip=4pt,belowskip=2pt,
+                   caption={Diffuse-v3 forwarding rules},label={lst:diffuse}]
+on start at s:
+    Z <- {s} union N(s); send(data,Z) to every v in N(s)
+on first reception at u of (data,Z):
+    Z <- Z union {u}; missing <- N(u) minus Z
+    Z <- Z union missing; send(data,Z) to every v in missing
+on later reception at u:
+    duplicates(u) <- duplicates(u)+1; discard the copy
+\end{lstlisting}
+
+The set $Z$ is a summary of coverage, not a routing table. A node forwards at
+most once (a local \emph{done} flag) and only to neighbours that no earlier copy
+has claimed to cover, so the algorithm self-prunes without global knowledge.
+
+\section{Invariants and Analytical Bounds}\label{sec:invariants}
+In a reliable run, every node of a connected graph is informed and
+\begin{equation}
+  n-1 \;\le\; M \;\le\; 2m-(n-1).
+  \label{eq:message-bounds}
+\end{equation}
+The lower bound counts the $n-1$ non-initiators; the upper bound allows one send
+per edge direction minus those sends. Trees and lines reach $M=n-1$, and so does
+a complete graph although $m$ is quadratic, because its first copy already names
+every node.
+
+With a constant link delay $d$ and no faults, the broadcast propagates one hop
+per delay unit:
+\begin{equation}
+  T = \mathrm{ecc}(s)\cdot d .
+  \label{eq:time-ecc}
+\end{equation}
+Every constant-delay run must satisfy this relation exactly; with random delays,
+$\mathrm{ecc}(s)\,d_{\min}\le T\le \mathrm{ecc}(s)\,d_{\max}$.
+
+\section{Failure Taxonomy}
+Five faults are modelled, each targeting a different part of the algorithm
+(Table~\ref{tab:faults}). The initiator is never faulty, so every run starts from
+a well-defined source.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Failure models supported by the simulation}
+  \label{tab:faults}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{|p{1.4cm}|p{1.1cm}|X|p{1.6cm}|}
+    \hline
+    \textbf{Fault} & \textbf{Param.} & \textbf{Mechanism and expected effect} & \textbf{Counter} \\
+    \hline
+    Crash & $p$ & A non-initiator crashes before the broadcast and never forwards; fewer informed nodes. & \texttt{crashed} \\
+    \hline
+    Loss & $q$ & Each attempted transmission is dropped and not retried; holes in the wavefront. & \texttt{lost} \\
+    \hline
+    Timing & $l$ & A copy is delivered after an extra delay; higher $T$, same coverage. & \texttt{late} \\
+    \hline
+    Response & $w$ & A node forgets one neighbour and omits it from $Z$; fewer sends, possible loss. & \texttt{wrong} \\
+    \hline
+    Byzantine & $b$ & A node adds every identifier to $Z$; its neighbours stop forwarding. & \texttt{byzantine} \\
+    \hline
+  \end{tabularx}
+  \tablenote{Implemented in \texttt{src/Node3.cc} and validated by \texttt{tests/failure\_tests*.md}. In the last three campaigns no node crashes and no copy is lost.}
+\end{table}
+
+\section{Metrics and Statistical Treatment}\label{sec:metrics}
+For one run, $M=\sum\texttt{sent}$ and $T$ is the last \texttt{firstReceptionTime}.
+Coverage is $\mathrm{coverageAll}=\text{informed}/n$, with
+$\mathrm{coverageAlive}$ restricted to survivors and
+$\mathrm{coverageReachable}$ to the initiator's component;
+$\mathrm{controlBytes}=4\sum\texttt{zEntriesSent}$ assumes four bytes per
+identifier.
+
+Deterministic combinations run once. Stochastic campaigns use $k$ repetitions
+with \ac{CRN}: repetition $r$ uses seed set $r$ at every level, which pairs the
+repetitions. Means carry 95\,\% Student-$t$ \acp{CI}~\cite{student1908probable},
+$\bar{x}\pm t_{0.975,\,k-1}\,s/\sqrt{k}$.

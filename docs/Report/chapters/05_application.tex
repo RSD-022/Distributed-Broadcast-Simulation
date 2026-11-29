@@ -1,0 +1,51 @@
+\chapter{Diffuse Lab: An Interactive Workbench}
+\label{chap:application}
+
+The campaigns are reproducible from the command line, but they require an
+OMNeT++ shell, a build step, INI editing and several scripts. \textbf{Diffuse
+Lab} packages this workflow into a desktop application. It is written in Python
+with Tkinter and split into a headless engine and a thin \ac{GUI}
+(Figure~\ref{fig:difflab}): \texttt{engine.py} holds the checks, generators,
+writers, runner, \texttt{.sca} reader and statistics, while \texttt{app.py},
+\texttt{widgets.py} and \texttt{charts.py} contain only the interface and the
+plots.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.78\linewidth}{!}{%
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners, align=center, minimum height=0.85cm,
+                  font=\small, fill=gray!8},
+      arr/.style={-{Latex[length=2mm]}, thick},
+      node distance=0.9cm]
+    \node[box, minimum width=2.6cm, fill=blue!8] (gui) {five pages\\Tkinter GUI};
+    \node[box, right=of gui, minimum width=2.8cm] (eng) {\texttt{engine.py}\\checks, build, run};
+    \node[box, right=of eng, minimum width=2.8cm] (sim) {OMNeT++\\Cmdenv campaigns};
+    \node[box, right=of sim, minimum width=2.9cm] (res) {\texttt{app\_results/}\\CSV + meta-data};
+    \node[box, below=0.8cm of res, minimum width=2.9cm, fill=green!8] (out) {charts, PDF\\and CSV export};
+
+    \draw[arr] (gui) -- (eng);
+    \draw[arr] (eng) -- (sim);
+    \draw[arr] (sim) -- (res);
+    \draw[arr] (res) -- (out);
+    \draw[arr] (out.west) -| (gui.south);
+  \end{tikzpicture}}
+  \caption{Architecture of Diffuse Lab: the GUI drives a headless engine, and
+           the exported results feed the charts}
+  \label{fig:difflab}
+\end{figure}
+
+\section{Workflow and Outputs}
+The workflow is linear across five pages: \emph{Algorithm} selects a project and
+runs the pre-flight checks, \emph{Build} starts the build and shows the compiler
+output, \emph{Simulate} chooses families, sizes, repetitions, delay and metrics,
+\emph{Draw} creates a custom network with per-link delays, and \emph{Results}
+compares charts, ranks the topologies and exports PDF or CSV. Each run is written
+to \texttt{app\_results/} as \texttt{detailed\_nodes.csv},
+\texttt{summary\_runs.csv}, \texttt{stats.csv} and the \texttt{best\_*} rankings.
+\TODO{Add screenshots of the Simulate and Results pages.}
+
+\section{Limitations}
+It is a local workbench, not a service: one algorithm at a time, a working
+OMNeT++ installation, no authentication. It adds no bandwidth or mobility model,
+so it inherits the scope of Chapter~\ref{chap:contexte}.

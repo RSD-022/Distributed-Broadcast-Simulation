@@ -1,0 +1,148 @@
+\chapter{Simulation Model and Experimental Methodology}
+\label{chap:methodologie}
+
+This chapter describes how the hypotheses are measured: the OMNeT++ model, the
+topology corpus, the campaigns, the checks and the reproduction commands. Every
+number in Chapter~\ref{chap:resultats} must be regenerable from the committed
+sources.
+
+\section{The OMNeT++ Model}
+The model has three layers (Figure~\ref{fig:pipeline}). The topology is NED:
+every process is a module \texttt{Node3} with one two-way gate per neighbour,
+connected by \texttt{Link} channels. The behaviour is C++ in
+\texttt{src/Node3.cc}: a node discovers its neighbours from its gates, applies
+Listing~\ref{lst:diffuse}, and records its counters at the end of the run. The
+experiments are INI configurations that declare a network, a sweep and a number
+of repetitions. The link is a \texttt{ned.DelayChannel} that models propagation
+delay only, and the failure parameters \texttt{crashProb}, \texttt{lossProb},
+\texttt{lateProb}, \texttt{lateDelay}, \texttt{wrongProb} and \texttt{byzProb}
+default to zero.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners, align=center, minimum height=0.85cm,
+                  font=\small, fill=gray!8},
+      arr/.style={-{Latex[length=2mm]}, thick},
+      node distance=0.55cm]
+    \node[box, minimum width=2.6cm] (ned) {NED\\topology};
+    \node[box, below=0.22cm of ned, minimum width=2.6cm] (cpp) {C++\\\texttt{Node3} behaviour};
+    \node[box, below=0.22cm of cpp, minimum width=2.6cm] (ini) {INI\\campaigns};
+    \node[draw, dashed, rounded corners, fit=(ned)(cpp)(ini), inner sep=0.3cm] (model) {};
+    \node[font=\footnotesize, gray, anchor=south] at (model.north) {simulation model};
+
+    \node[box, right=1.1cm of cpp, minimum width=2.2cm, fill=blue!8] (run) {OMNeT++\\Cmdenv};
+    \node[box, right=0.9cm of run, minimum width=2.2cm] (sca) {per-node\\scalars (.sca)};
+    \node[box, right=0.9cm of sca, minimum width=2.3cm] (csv) {CSV-S\\export};
+    \node[box, right=0.9cm of csv, minimum width=2.4cm, fill=green!8] (fig) {analysis\\and figures};
+
+    \draw[arr] (model.east) -- (run.west);
+    \draw[arr] (run) -- (sca);
+    \draw[arr] (sca) -- (csv);
+    \draw[arr] (csv) -- (fig);
+  \end{tikzpicture}}
+  \caption{From the three-layer OMNeT++ model to the analysed figures}
+  \label{fig:pipeline}
+\end{figure}
+
+\section{Topology Corpus}
+The corpus contains twenty-seven graphs: Abilene, Geant and Germany50 from
+SNDlib~\cite{orlowski2010sndlib}, and six synthetic families at
+$n\in\{10,20,50,100\}$, so that size can be separated from structure
+(Table~\ref{tab:topologies}). The edge lists and checksums are stored in
+\texttt{data/topologies/}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Topology corpus (values from \texttt{manifest.csv})}
+  \label{tab:topologies}
+  \small
+  \begin{tabular}{|l|c|c|c|l|}
+    \hline
+    \textbf{Family} & \textbf{Sizes} $n$ & \textbf{Edges} $m$ & \textbf{Diam.} & \textbf{Structure} \\
+    \hline
+    Line     & 10--100 & $n-1$        & 9--99 & path graph \\
+    Ring     & 10--100 & $n$          & 5--50 & cycle graph \\
+    Tree     & 10--100 & $n-1$        & 5--12 & complete binary tree \\
+    Grid     & 10--100 & 13--180      & 5--18 & rectangular grid \\
+    Complete & 10--100 & $n(n-1)/2$   & 1     & complete graph \\
+    Random   & 10--100 & 26--474      & 3--4  & $G(n,p)$, seed 1 \\
+    \hline
+    Abilene    & 12 & 15 & 5 & real backbone \\
+    Geant      & 22 & 36 & 5 & real backbone \\
+    Germany50  & 50 & 88 & 9 & real backbone \\
+    \hline
+  \end{tabular}
+  \tablenote{Synthetic sizes are 10, 20, 50 and 100; the table gives the range over these four sizes.}
+\end{table}
+
+\section{Campaign Design}
+Nine campaigns isolate one factor at a time (Table~\ref{tab:campaigns}): C1
+varies family and size, C2 varies delay, C3 gives every node one turn as
+initiator, C4 varies crash and loss, and the three Step~7b campaigns vary
+timing, response and Byzantine probabilities.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Campaigns and number of runs (total: \num{547})}
+  \label{tab:campaigns}
+  \footnotesize
+  \begin{tabular}{|p{3.3cm}|l|p{3.7cm}|p{3.2cm}|r|}
+    \hline
+    \textbf{Campaign} & \textbf{Hyp.} & \textbf{Varies} & \textbf{Fixed} & \textbf{Runs} \\
+    \hline
+    \texttt{C1\_Size} & H1, H5 & 6 families $\times$ 4 sizes & 1 ms, initiator 0 & 24 \\
+    \hline
+    \texttt{C2\_Delay} & H2 & 3 networks $\times$ $d\in\{1,5,10\}$ ms & initiator 0 & 9 \\
+    \hline
+    \texttt{C2\_RandomDelay} & H2 & $d\sim U(1,10)$ ms, 10 repetitions & initiator 0 & 30 \\
+    \hline
+    \texttt{C3\_Initiator\_*} & H3 & every node as initiator & 1 ms & 84 \\
+    \hline
+    \texttt{C4\_Crash} & H4 & $p\in\{0,0.1,0.2,0.3\}$, 20 repetitions & Geant, 1 ms & 80 \\
+    \hline
+    \texttt{C4\_Loss} & H4 & $q\in\{0,0.05,0.1,0.2\}$, 20 repetitions & Geant, 1 ms & 80 \\
+    \hline
+    \texttt{C4\_Late} & H6 & $l\in\{0,0.1,0.2,0.3\}$, 20 repetitions & Geant, 50 ms & 80 \\
+    \hline
+    \texttt{C4\_Wrong} & H6 & $w\in\{0,0.1,0.2,0.3\}$, 20 repetitions & Geant, 1 ms & 80 \\
+    \hline
+    \texttt{C4\_Byzantine} & H6 & $b\in\{0,0.05,0.1,0.2\}$, 20 repetitions & Geant, 1 ms & 80 \\
+    \hline
+    \textbf{Total} & & & & \textbf{547} \\
+    \hline
+  \end{tabular}
+  \tablenote{C1--C3 and the level-zero runs are deterministic and executed once. The 240 Step~7b runs (H6) were added after the original 307 runs.}
+\end{table}
+
+\section{Randomness, Stopping Rule and Checks}\label{sec:checks}
+The stochastic campaigns use \texttt{seed-set = $\{repetition\}$}, so repetition
+$r$ uses seed set $r$ at every probability level. This \ac{CRN} design pairs the
+repetitions and reduces the variance of a level-to-level comparison. C1, C2 with
+constant delay and C3 run once; C2 with random delay uses $k=10$, and C4 and the
+Step~7b campaigns use $k=20$.
+
+A broadcast terminates when the event queue is empty. The safety limit
+\texttt{sim-time-limit = 100\,s} was never reached; the largest observed time was
+\SI{103}{ms} in a \texttt{C4\_Late} run (\SI{99}{ms} on \texttt{Line100} in the original campaigns). The model was validated on seven hand-computed
+graphs (single node, line, tree, ring, cyclic graph, two initiators, gap); all
+seven pass in \texttt{tests/validation\_results.md}.
+
+Three checks apply to every campaign:
+$\sum\texttt{sent}=\sum\texttt{received}+\sum\texttt{lost}$ in all \num{547}
+runs; in reliable runs every node is informed,
+$\texttt{duplicates}=M-(n-1)$, and $M$ satisfies
+Equation~\eqref{eq:message-bounds}; and every constant-delay reliable run
+satisfies $T=\mathrm{ecc}(s)\cdot d$ exactly. At level zero, the 20 runs of each
+Step~7b campaign reproduce the \texttt{C4\_Crash} $p=0$ runs exactly, so the new
+draws do not perturb the original random stream.
+
+\section{Reproducibility}
+\texttt{scripts/run\_campaign.sh CONFIG BATCH} builds the model and runs every
+combination in Cmdenv; \texttt{scripts/export\_results.sh} converts the
+\texttt{.sca} files into CSV-S rows, and the analysis script regenerates the
+figures. The recorded environments are OMNeT++ 6.4.0 at revision
+\texttt{afd1280} for the original 307 runs and OMNeT++ 6.5.0 at revision
+\texttt{8109a02} for the 240 Step~7b runs, with the INI file and meta-data stored
+alongside the results.
