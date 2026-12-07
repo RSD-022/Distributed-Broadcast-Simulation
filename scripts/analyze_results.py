@@ -7,7 +7,7 @@ Reads  results/processed/C*.csv           (CSV-S exports, one scalar per row)
 Writes results/processed/nodes.csv        one row per (run, node)
        results/processed/runs.csv         one row per run
        results/processed/summary.csv      mean / std / 95% CI across repetitions
-       results/figures/F1.png ... F5.png
+       results/figures/F1.png ... F8.png
 
 Usage (from anywhere):
   python3 scripts/analyze_results.py
