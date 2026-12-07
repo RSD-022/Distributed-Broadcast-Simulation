@@ -1,5 +1,7 @@
 # Diffuse-v3 experiment methodology
 
+> **Note.** This file documents the first, 547-run reference batch (`campaigns.ini` at revision `415b097`), whose results are in `results/processed/` and `results/figures/`. The final design in `simulations/campaigns.ini` has 72,106 runs; it is described in the report (`docs/Report.pdf`, Table III.8) and in the README.
+
 ## 1. Setup
 
 The team ran batch `campaign-02` with **OMNeT++ 6.4.0** in **Cmdenv** and recorded `afd1280` as the code revision. Each run starts one broadcast with one initiator.

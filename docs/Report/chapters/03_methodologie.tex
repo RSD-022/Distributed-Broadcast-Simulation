@@ -1,148 +1,619 @@
 \chapter{Simulation Model and Experimental Methodology}
 \label{chap:methodologie}
 
-This chapter describes how the hypotheses are measured: the OMNeT++ model, the
-topology corpus, the campaigns, the checks and the reproduction commands. Every
-number in Chapter~\ref{chap:resultats} must be regenerable from the committed
-sources.
+This chapter describes how the hypotheses are measured: the simulation model and
+its topology representations, the generation scripts, the four-stage pipeline,
+the campaigns and the checks. Every number in Chapter~\ref{chap:resultats} must
+be regenerable from the committed sources.
 
-\section{The OMNeT++ Model}
-The model has three layers (Figure~\ref{fig:pipeline}). The topology is NED:
-every process is a module \texttt{Node3} with one two-way gate per neighbour,
-connected by \texttt{Link} channels. The behaviour is C++ in
-\texttt{src/Node3.cc}: a node discovers its neighbours from its gates, applies
-Listing~\ref{lst:diffuse}, and records its counters at the end of the run. The
-experiments are INI configurations that declare a network, a sweep and a number
-of repetitions. The link is a \texttt{ned.DelayChannel} that models propagation
-delay only, and the failure parameters \texttt{crashProb}, \texttt{lossProb},
-\texttt{lateProb}, \texttt{lateDelay}, \texttt{wrongProb} and \texttt{byzProb}
-default to zero.
+\section{Network Topologies}\label{sec:topologies}
+
+The experimental study considers a total of \num{27} network topologies,
+consisting of \num{24} synthetic networks and three real-world backbone
+networks. This combination allows the proposed algorithm to be evaluated across
+different network structures, sizes, and connectivity patterns.
+
+\subsection{Synthetic Topologies}\label{sec:synthetic-topologies}
+
+The synthetic dataset comprises six topology families: \textbf{Line},
+\textbf{Ring}, \textbf{Tree}, \textbf{Grid}, \textbf{Complete} and
+\textbf{Random}. Each family is generated at four different network sizes
+($n=10,20,50,100$), resulting in \num{24} synthetic configurations.
+
+All synthetic networks are generated using
+\texttt{scripts/generate\_topologies.py}. Five families are built by fixed rules; the Random
+family is drawn from seed~1, which is recorded in \texttt{manifest.csv}.
+
+The six families are constructed according to the following rules:
+
+\begin{itemize}
+  \item \textbf{Line:} a path graph in which each node is connected to its
+        immediate successor. The number of edges is $m=n-1$.
+  \item \textbf{Ring:} a cycle graph in which each node is connected to its two
+        neighbours, forming a closed loop. The number of edges is $m=n$.
+  \item \textbf{Tree:} a complete binary tree structure, where the parent of
+        node $i$ is defined by $\lfloor (i-1)/2 \rfloor$. The resulting number
+        of edges is $m=n-1$.
+  \item \textbf{Grid:} a two-dimensional grid obtained through the most
+        square-like factorisation of $n$. The selected dimensions are
+        $2\times5$ for $n=10$, $4\times5$ for $n=20$, $5\times10$ for $n=50$
+        and $10\times10$ for $n=100$.
+  \item \textbf{Complete:} a fully connected graph in which every pair of
+        distinct nodes is connected. Its number of edges is $m=n(n-1)/2$.
+  \item \textbf{Random:} an Erd\H{o}s--R\'enyi random graph $G(n,p)$, in which
+        each of the $n(n-1)/2$ possible edges is present independently with
+        probability
+        \begin{equation}
+          p=\min\left(1,\frac{2\ln(n)}{n}\right).
+          \label{eq:random-p}
+        \end{equation}
+        This value lies above the connectivity threshold $\ln(n)/n$, so the
+        graph is connected with high probability; the factor two provides a
+        margin at the four sizes used here, where $p$ falls from $0.461$ at
+        $n=10$ to $0.092$ at $n=100$. Should a draw still be disconnected, the
+        generator retries with the next seed and keeps the first connected
+        graph, so the construction always yields an admissible instance.
+\end{itemize}
+
+The Random family is the only stochastic construction in the corpus: because the
+seed and the retry rule are fixed, re-running the generator reproduces the same
+edge list. The SHA-256 fingerprint described in
+Section~\ref{sec:topology-storage} makes that reproduction checkable.
+
+\subsection{Real-World Topologies}\label{sec:real-topologies}
+
+In addition to synthetic networks, the study includes three real-world backbone
+topologies obtained from the \textbf{SNDlib network
+library}~\cite{orlowski2010sndlib}. These networks provide realistic test cases
+with different sizes and connectivity characteristics.
+
+The selected networks are listed in Table~\ref{tab:real-topologies}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Real-world backbone topologies}
+  \label{tab:real-topologies}
+  \small
+  \begin{tabular}{|l|r|r|r|r|}
+    \hline
+    \textbf{Network} & \textbf{Nodes} $n$ & \textbf{Links} $m$ &
+    \textbf{Average degree} & \textbf{Diameter} \\
+    \hline
+    Abilene   & 12 & 15 & 2.50 & 5 \\
+    G\'EANT   & 22 & 36 & 3.27 & 5 \\
+    Germany50 & 50 & 88 & 3.52 & 9 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+These networks are imported using
+\texttt{scripts/generate\_real\_topology.py}, which processes the original
+SNDlib text files stored in \texttt{data/topologies/real/raw/}.
 
 \begin{figure}[htbp]
   \centering
-  \resizebox{\linewidth}{!}{%
-  \begin{tikzpicture}[
-      box/.style={draw, rounded corners, align=center, minimum height=0.85cm,
-                  font=\small, fill=gray!8},
-      arr/.style={-{Latex[length=2mm]}, thick},
-      node distance=0.55cm]
-    \node[box, minimum width=2.6cm] (ned) {NED\\topology};
-    \node[box, below=0.22cm of ned, minimum width=2.6cm] (cpp) {C++\\\texttt{Node3} behaviour};
-    \node[box, below=0.22cm of cpp, minimum width=2.6cm] (ini) {INI\\campaigns};
-    \node[draw, dashed, rounded corners, fit=(ned)(cpp)(ini), inner sep=0.3cm] (model) {};
-    \node[font=\footnotesize, gray, anchor=south] at (model.north) {simulation model};
-
-    \node[box, right=1.1cm of cpp, minimum width=2.2cm, fill=blue!8] (run) {OMNeT++\\Cmdenv};
-    \node[box, right=0.9cm of run, minimum width=2.2cm] (sca) {per-node\\scalars (.sca)};
-    \node[box, right=0.9cm of sca, minimum width=2.3cm] (csv) {CSV-S\\export};
-    \node[box, right=0.9cm of csv, minimum width=2.4cm, fill=green!8] (fig) {analysis\\and figures};
-
-    \draw[arr] (model.east) -- (run.west);
-    \draw[arr] (run) -- (sca);
-    \draw[arr] (sca) -- (csv);
-    \draw[arr] (csv) -- (fig);
-  \end{tikzpicture}}
-  \caption{From the three-layer OMNeT++ model to the analysed figures}
-  \label{fig:pipeline}
+  \includegraphics[width=1\textwidth,height=5cm,keepaspectratio]{abilene_topology.png}
+  \caption{Abilene backbone topology (12 nodes).}
+  \label{fig:abilene}
 \end{figure}
 
-\section{Topology Corpus}
-The corpus contains twenty-seven graphs: Abilene, Geant and Germany50 from
-SNDlib~\cite{orlowski2010sndlib}, and six synthetic families at
-$n\in\{10,20,50,100\}$, so that size can be separated from structure
-(Table~\ref{tab:topologies}). The edge lists and checksums are stored in
-\texttt{data/topologies/}.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=1\textwidth,height=5cm,keepaspectratio]{geant_topology.png}
+  \caption{G\'EANT backbone topology (22 nodes).}
+  \label{fig:geant}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=1\textwidth,height=10cm,keepaspectratio]{germany50_topology.png}
+  \caption{Germany50 backbone topology (50 nodes).}
+  \label{fig:germany50}
+\end{figure}
+
+\subsection{Topology Representation and Storage}\label{sec:topology-storage}
+
+Each topology $G=(V,E)$ is represented through three complementary artefacts,
+alongside a shared manifest file (Table~\ref{tab:artefacts}). These
+representations ensure consistency between the network used by the simulator and
+the network reconstructed during the analysis phase.
 
 \begin{table}[htbp]
   \centering
-  \caption{Topology corpus (values from \texttt{manifest.csv})}
-  \label{tab:topologies}
-  \small
-  \begin{tabular}{|l|c|c|c|l|}
+  \caption{Artefacts describing each topology}
+  \label{tab:artefacts}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X@{}}
     \hline
-    \textbf{Family} & \textbf{Sizes} $n$ & \textbf{Edges} $m$ & \textbf{Diam.} & \textbf{Structure} \\
+    \textbf{Artefact} & \textbf{Generated by} & \textbf{Purpose} \\
     \hline
-    Line     & 10--100 & $n-1$        & 9--99 & path graph \\
-    Ring     & 10--100 & $n$          & 5--50 & cycle graph \\
-    Tree     & 10--100 & $n-1$        & 5--12 & complete binary tree \\
-    Grid     & 10--100 & 13--180      & 5--18 & rectangular grid \\
-    Complete & 10--100 & $n(n-1)/2$   & 1     & complete graph \\
-    Random   & 10--100 & 26--474      & 3--4  & $G(n,p)$, seed 1 \\
+    NED files (\texttt{simulations/synthetic/} and \texttt{simulations/real/}) & Topology generation scripts & Define the executable network structure used by \mbox{OMNeT++}. \\
     \hline
-    Abilene    & 12 & 15 & 5 & real backbone \\
-    Geant      & 22 & 36 & 5 & real backbone \\
-    Germany50  & 50 & 88 & 9 & real backbone \\
+    \texttt{.edges} files (\texttt{data/topologies/\{synthetic,real\}/}) & Topology generation scripts & Store the sorted edge list used to reconstruct and validate the graph during analysis. \\
     \hline
-  \end{tabular}
-  \tablenote{Synthetic sizes are 10, 20, 50 and 100; the table gives the range over these four sizes.}
+    \texttt{\_nodes.csv} files (\texttt{data/topologies/\{synthetic,real\}/}) & Topology generation scripts & Store node-level information, including ID, name, degree, and eccentricity. \\
+    \hline
+    \texttt{manifest.csv} (\texttt{data/topologies/}) & Both generation scripts & Provide a central index containing the structural properties and metadata of every topology. \\
+    \hline
+  \end{tabularx}
 \end{table}
 
-\section{Campaign Design}
-Nine campaigns isolate one factor at a time (Table~\ref{tab:campaigns}): C1
-varies family and size, C2 varies delay, C3 gives every node one turn as
-initiator, C4 varies crash and loss, and the three Step~7b campaigns vary
-timing, response and Byzantine probabilities.
+The NED representation defines a vector of $n$ \texttt{Node3} modules and
+establishes one bidirectional \texttt{Link} connection for every edge $(u,v)$.
+Each connection dynamically allocates the required gates using \texttt{gate++}.
+
+The \texttt{.edges} files contain sorted pairs of node identifiers in the format
+\texttt{u v}. During analysis, the graph is reconstructed from this
+representation. Its node and edge counts are checked against the manifest,
+connectivity is verified, and additional graph properties are computed or
+validated.
+
+The \texttt{\_nodes.csv} files contain the following information for each node:
+
+\begin{itemize}
+  \item \texttt{id}: unique node identifier.
+  \item \texttt{name}: node name.
+  \item \texttt{degree}: number of incident edges.
+  \item \texttt{eccentricity}: maximum shortest-path distance from the node to
+        any other reachable node.
+\end{itemize}
+
+The analysis script independently recomputes degree and eccentricity with
+NetworkX (using BFS on unweighted graphs) and compares them with the stored
+values.
+
+The shared \texttt{manifest.csv} file contains one entry per topology, with the
+following fields:
+
+\begin{center}
+  \small
+  \texttt{name, family, n, m, avg\_degree, diameter, seed, source, sha256}
+\end{center}
+
+For synthetic networks, the SHA-256 hash is computed from the corresponding
+\texttt{.edges} file and serves as a structural fingerprint, making it possible
+to verify whether two generated instances are exactly identical.
+
+In the committed manifest, the SHA-256 field is left empty for the three real
+networks. Their identity is instead pinned by the original SNDlib source files
+and the deterministic alphabetical node-ID mapping. However, the real topology
+importer can also record a hash of the generated \texttt{.edges} file when it
+updates the manifest.
+
+\section{Topology Generation Scripts}\label{sec:generators}
+
+Two independent scripts are responsible for generating the synthetic and
+real-world network configurations.
+
+\subsection{Synthetic Topology Generator}\label{sec:synthetic-generator}
+
+The script \texttt{scripts/generate\_topologies.py} generates the six synthetic
+topology families at the required network sizes.
+
+It does not require an external input file. Instead, the topology family, number
+of nodes, and random seed are supplied through command-line arguments. The
+following commands illustrate its usage:
+
+\begin{verbatim}
+# Generate all six families across the four network sizes
+python3 scripts/generate_topologies.py --all
+
+# Generate a specific configuration
+python3 scripts/generate_topologies.py --family ring \
+    --n 10 --seed 1
+\end{verbatim}
+
+For each combination of topology family, network size, and seed, the script
+constructs the corresponding edge set according to the rules defined in
+Section~\ref{sec:topologies}.
+
+Before exporting the topology, the generator performs several validation
+checks:
+
+\begin{enumerate}
+  \item No self-loops are allowed.
+  \item Duplicate edges are rejected.
+  \item Node identifiers must belong to the interval $0,\ldots,n-1$.
+  \item The resulting graph must be connected, which is verified using
+        NetworkX.
+\end{enumerate}
+
+Once validation is complete, the script generates the required NED,
+\texttt{.edges} and \texttt{\_nodes.csv} files and updates the corresponding
+entry in the shared manifest.
+
+Generated networks follow a consistent naming convention based on their family
+and size. For example, \texttt{Line10} and \texttt{Random100} identify a line
+topology containing 10 nodes and a random topology containing 100 nodes,
+respectively. All generated NED files declare the \texttt{synthetic} package.
+
+\subsection{Real Topology Importer}\label{sec:real-importer}
+
+Real-world networks are processed by
+\texttt{scripts/generate\_real\_topology.py}.
+
+Unlike the synthetic generator, this script requires an input file following the
+native SNDlib text format, containing \texttt{NODES (} and \texttt{LINKS (}
+sections.
+
+The importer extracts the node names and link endpoints while ignoring
+additional attributes such as geographical coordinates, link capacities, and
+costs. Its processing procedure consists of the following steps:
+
+\begin{enumerate}
+  \item \textbf{Parsing:} extract node names and link endpoints from the SNDlib
+        file.
+  \item \textbf{Validation:} verify that every link endpoint refers to a node
+        declared in the \texttt{NODES} section.
+  \item \textbf{Stable identification:} sort node names alphabetically and
+        assign identifiers from 0 to $n-1$. This ensures that node
+        identification remains consistent regardless of the original ordering
+        in the source file.
+  \item \textbf{Graph construction:} build an undirected graph using
+        de-duplicated edges, represented such that $u<v$. Self-loops are
+        rejected.
+  \item \textbf{Connectivity verification:} check graph connectivity using BFS.
+  \item \textbf{Structural analysis:} compute node degrees, eccentricities, and
+        the overall graph diameter using NetworkX, with a built-in BFS
+        implementation available as a fallback.
+\end{enumerate}
+
+An example execution command is:
+
+\begin{verbatim}
+python3 scripts/generate_real_topology.py --name Abilene \
+    --file data/topologies/real/raw/abilene.txt
+\end{verbatim}
+
+The imported network retains its original SNDlib name, such as \texttt{Abilene},
+\texttt{Geant} or \texttt{Germany50}, and its generated NED file declares the
+\texttt{real} package.
+
+Both generators follow the same general NED construction approach: they create a
+\texttt{Node3} module vector containing $n$ nodes, dynamically allocate one gate
+for every incident link, and establish one \texttt{Link} channel per edge.
+
+The main differences concern the declared package and the connection qualifiers
+used in the generated NED descriptions, including the \texttt{allowunconnected}
+qualifier in the real-network importer.
+
+\section{Experimental Pipeline: From Topology Generation to
+Results}\label{sec:pipeline}
+
+Once the topologies have been generated and validated, they become the input to
+a four-stage experimental pipeline. The pipeline covers compilation, simulation
+execution, result export and statistical analysis. The first three stages
+require the \mbox{OMNeT++} installation, while the last is a standalone Python
+analysis. Figure~\ref{fig:data-pipeline} shows the complete chain, and
+Table~\ref{tab:pipeline-stages} lists the command, input and output of each
+stage.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{omnetpp_pipeline_build_to_analyse.png}
+  \caption{The four-stage experimental pipeline, from the C++ sources to the
+  analysed figures.}
+  \label{fig:data-pipeline}
+\end{figure}
 
 \begin{table}[htbp]
   \centering
-  \caption{Campaigns and number of runs (total: \num{547})}
+  \caption{The four scripted stages of the experimental pipeline}
+  \label{tab:pipeline-stages}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \hline
+    \textbf{Stage} & \textbf{Command} & \textbf{Input} & \textbf{Output} \\
+    \hline
+    Build & \texttt{make makefiles} (once per clone), then \texttt{make} & C++ sources, \texttt{.msg} files & \texttt{src/diffuse} executable \\
+    \hline
+    Simulate & \texttt{scripts/}\allowbreak\texttt{run\_campaign.sh} \texttt{CONFIG} [\texttt{BATCH}] & \texttt{[Config]} block in \texttt{campaigns.ini} & one \texttt{.sca} file per run, plus provenance files, in \texttt{simulations/}\allowbreak\texttt{results/}\allowbreak\texttt{campaigns/}\allowbreak\texttt{BATCH/}\allowbreak\texttt{CONFIG/} \\
+    \hline
+    Export & \texttt{scripts/}\allowbreak\texttt{export\_results.sh} \texttt{CONFIG} [\texttt{BATCH}] & \texttt{.sca} files & \texttt{results/}\allowbreak\texttt{processed/}\allowbreak\texttt{CONFIG.csv} (CSV-S) \\
+    \hline
+    Analyse & \texttt{scripts/}\allowbreak\texttt{analyze\_results.py} & CSV-S, topology edges and nodes, \texttt{manifest.csv} & \texttt{nodes.csv}, \texttt{runs.csv}, \texttt{summary.csv}, \texttt{F1.png}--\texttt{F8.png} \\
+    \hline
+  \end{tabularx}
+  \tablenote{\raggedright The raw results (under
+  \texttt{simulations/}\allowbreak\texttt{results/}) and the exported CSVs
+  (under the repository-root
+  \texttt{results/}\allowbreak\texttt{processed/}) are in two different
+  directories.}
+\end{table}
+
+\subsection{Build}\label{sec:build}
+The C++ sources and message definitions are compiled into the simulator
+executable. On a fresh clone, \texttt{make makefiles} must be run once to
+generate the build files, and then \texttt{make} compiles. NED and INI files are
+read at run time, so changing a topology or a configuration requires no
+recompilation. A rebuild is needed only when the C++ sources or the \texttt{.msg}
+file have changed, including after switching to a branch that changes them.
+
+\subsection{Campaign Selection and Simulation}\label{sec:simulate}
+A campaign is one \texttt{[Config]} block of \texttt{campaigns.ini}, and its
+number of runs is the product of its iteration-variable values and
+\texttt{repeat}. The script is called with the configuration name and,
+optionally, a batch name (by default the batch is a UTC timestamp):
+
+\begin{verbatim}
+scripts/run_campaign.sh CONFIG [BATCH]
+\end{verbatim}
+
+It executes every run of the configuration in the command-line environment
+(Cmdenv, express mode). Each run writes one \texttt{.sca} file, whose name
+encodes the configuration, the iteration variables and the replication number
+\#N. The script also writes a \texttt{scalars.csv} in the simulator's own CSV-R
+format, which the analysis does not use. Results are stored in
+\texttt{simulations/}\allowbreak\texttt{results/}\allowbreak\texttt{campaigns/}\allowbreak\texttt{BATCH/CONFIG/}.
+The script refuses to overwrite an existing \texttt{BATCH/CONFIG} output
+directory, so a new configuration can be added to an existing batch, but an
+existing one is never reused.
+
+\subsection{Scalar Recording}
+At the end of a run, each node writes one value per metric. Vector recording is
+disabled, since only final values are needed. A \texttt{.sca} file contains the
+run identifier, the repetition, the seed set, the iteration variables and one
+\texttt{scalar} line per node and metric:
+
+\begin{verbatim}
+run <campaign>-<run number>-...
+attr repetition <r>
+attr seedset <r>
+itervar <variable> <value>
+scalar <network>.node[<i>] <name> <value>
+\end{verbatim}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Scalars recorded by each node at the end of a run}
+  \label{tab:scalars}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lX@{}}
+    \hline
+    \textbf{Scalar} & \textbf{Meaning} \\
+    \hline
+    \texttt{sent} & copies the node attempted to send (lost ones included) \\
+    \texttt{received} & copies that arrived (duplicates included) \\
+    \texttt{duplicates} & arrivals after the first \\
+    \texttt{zEntriesSent} & total number of entries in the carried set $Z$ over all copies sent \\
+    \texttt{informed} & 1 if the node received the message \\
+    \texttt{firstReceptionTime} & time of first reception in seconds (NaN if never informed) \\
+    \texttt{crashed} & 1 if the node crashed \\
+    \texttt{lost} & number of copies lost \\
+    \texttt{late} & number of copies sent late \\
+    \texttt{wrong} & 1 if the node dropped a neighbour it should have informed \\
+    \texttt{byzantine} & 1 if the node was Byzantine \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\subsection{Export}\label{sec:export}
+\texttt{scripts/export\_results.sh} calls
+\texttt{opp\_scavetool export -F CSV-S}, an \mbox{OMNeT++} tool, to convert the
+\texttt{.sca} files into one CSV per campaign. The header is
+\texttt{run,<iteration variables>,repetition,module,name,value}, with one row per
+scalar. The iteration variables (for example \texttt{net}, \texttt{d},
+\texttt{p}) become columns, which is how each row is linked to its experimental
+factors. The CSV format is easy to read with Python.
+
+\subsection{Analysis}\label{sec:analysis}
+\texttt{analyze\_results.py} (pandas, networkx and matplotlib) reads the CSV-S
+together with the topology edge lists and node tables and the manifest. It
+rebuilds each graph from its \texttt{.edges} file, checks connectivity, and
+computes eccentricity and hop distances. It produces the same results at three
+levels of detail (Table~\ref{tab:levels}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{The three levels of analysis}
+  \label{tab:levels}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}X@{}}
+    \hline
+    \textbf{Level} & \textbf{File} & \textbf{One row is\ldots} & \textbf{Purpose} \\
+    \hline
+    Node & \texttt{nodes.csv} & one node in one run & inspect what happened to a specific node \\
+    \hline
+    Experiment & \texttt{runs.csv} & one run, with its nodes combined & see how the whole broadcast performed \\
+    \hline
+    Statistical & \texttt{summary.csv} & one (campaign, topology, factor level, metric) combination, with its repetitions combined & mean, standard deviation and confidence interval of that metric \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\textbf{Node level.} The CSV-S table is pivoted so that each scalar name becomes a
+column, giving one row per (run, node). A run on a network of $n$ nodes therefore
+yields $n$ rows.
+
+\textbf{Experiment level.} The node rows of each run are reduced to a single row.
+The main metrics are summarised in Table~\ref{tab:run-metrics}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Run-level metrics in \texttt{runs.csv}}
+  \label{tab:run-metrics}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lX@{}}
+    \hline
+    \textbf{Metric} & \textbf{Definition} \\
+    \hline
+    Total messages $M$ & $\sum \texttt{sent}$ \\
+    Total arrivals & $\sum \texttt{received}$ \\
+    Broadcast time $T$ & $\max \texttt{firstReceptionTime}$ over informed nodes \\
+    Control data & $4\sum \texttt{zEntriesSent}$ (4-byte identifiers) \\
+    Coverage & $\texttt{informed}/n$ \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\texttt{runs.csv} also records duplicates, lost, late, wrong, byzantine and
+crashed totals, and coverage variants restricted to alive and to reachable nodes.
+
+\textbf{Statistical level.} Runs are grouped by campaign, topology and factor
+level. For each metric, \texttt{summary.csv} stores the number of runs $k$, the
+mean, the standard deviation $s$ and the 95\,\% confidence interval,
+$\bar{x} \pm t_{0.975,k-1}\, s/\sqrt{k}$.
+
+\textbf{Topology information.} The per-node results are joined with the structure
+of the network: node degree, eccentricity and hop distance from the initiator.
+The number of nodes and edges is carried by \texttt{runs.csv}. This shows how the
+structure shapes the results, not only the overall performance.
+
+\textbf{Figures.} F1--F8 are generated from these tables. They cover network size,
+topology, delay, initiator position and the failure scenarios. They are used to
+compare conditions, identify trends and judge the hypotheses.
+
+\subsection{Provenance and Decoupling}\label{sec:provenance}
+Each \texttt{BATCH/CONFIG} output folder stores, next to the results, the files
+listed in Table~\ref{tab:provenance}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Provenance files stored with each campaign}
+  \label{tab:provenance}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lX@{}}
+    \hline
+    \textbf{File} & \textbf{Content} \\
+    \hline
+    \texttt{commit.txt} & the code version (Git commit hash) \\
+    \texttt{working-tree.patch} & uncommitted changes (empty for valid runs) \\
+    \texttt{campaigns.ini}, \texttt{omnetpp.ini} & the configuration used \\
+    \texttt{run.log} & the simulator output \\
+    \texttt{scalars.csv} & the simulator's CSV-R export (not used by the analysis) \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+Together with the fixed seed sets, this means the same experiment can be run
+again. Simulation and export
+(Sections~\ref{sec:simulate}--\ref{sec:export}) are separated from the analysis
+(Section~\ref{sec:analysis}) by the exported CSV files. The analysis is pure
+Python and does not require \mbox{OMNeT++}, whereas the export still needs
+\texttt{opp\_scavetool}. All nine campaigns were recorded with \mbox{OMNeT++}
+6.5.0 (build \texttt{261029-ccd51e11a4}) at repository revision
+\texttt{4d2a391}, with the INI file and meta-data stored alongside the results.
+
+\section{Simulation Model Details}\label{sec:model-details}
+
+The simulation model represents each network node through a single module type,
+\texttt{Node3}, which exposes an \texttt{inout gate[]} interface.
+
+Rather than defining a fixed number of gates, the simulation dynamically
+allocates them according to the node's connectivity. Each incident link requires
+one gate, meaning that every node $v$ has exactly $\deg(v)$ gates.
+
+Communication links are represented by bidirectional \texttt{Link} channels,
+implemented using \mbox{OMNeT++}'s \texttt{ned.DelayChannel}. The default
+propagation delay is \SI{1}{ms}.
+
+Although each link is bidirectional, its two directions are represented by
+separate channel objects. Consequently, when random delays are enabled, each
+direction draws its own delay value once at the beginning of a simulation run.
+This allows the two directions of the same physical link to exhibit different
+delays, resulting in potentially asymmetric communication.
+
+The failure parameters \texttt{crashProb}, \texttt{lossProb},
+\texttt{lateProb}, \texttt{lateDelay}, \texttt{wrongProb} and \texttt{byzProb}
+default to zero, so a campaign that does not set them simulates the reliable
+model.
+
+During initialization, each node obtains its neighbour list directly from the
+connections defined in the generated NED topology. No explicit
+neighbour-discovery protocol is simulated. This design reflects the underlying
+algorithmic assumption that every process already knows the identities of its
+immediate neighbours.
+
+\subsection{Role of Topology in the Experimental Campaigns}\label{sec:topology-role}
+
+Topology is the controlled experimental factor in campaign C1, where the
+influence of topology family and network size is investigated across the
+\num{24} synthetic graphs.
+
+In campaigns C2 and C3, the same experimental procedure is repeated on the three
+real-world networks, each treated as an independent test case.
+
+The C4 failure campaigns (Crash, Loss, Late, Wrong, and Byzantine) are instead
+restricted to the G\'EANT network. Consequently, the fault-tolerance study
+constitutes a single-network case study rather than a comparison across all
+three real-world topologies.
+
+This separation makes it possible to distinguish the impact of synthetic
+structural variations from the behaviour observed on real-world topologies,
+while also evaluating the algorithm's response to different failure conditions
+on a fixed backbone network.
+
+\section{Campaign Design}
+Nine campaigns, written as 11 INI configurations because C3 has one per real
+network, isolate one factor at a time (Table~\ref{tab:campaigns}): C1 varies
+family and size, C2 varies delay, C3 gives every node one turn as initiator, C4
+varies crash and loss, and three further campaigns vary late-copy,
+wrong-neighbour and Byzantine probabilities. The stochastic campaigns repeat
+every level between \num{2000} and \num{3333} times, which keeps the confidence
+intervals narrow.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Campaigns and number of runs (total: \num{72106})}
   \label{tab:campaigns}
   \footnotesize
-  \begin{tabular}{|p{3.3cm}|l|p{3.7cm}|p{3.2cm}|r|}
+  \begin{tabular}{|>{\raggedright\arraybackslash}p{3.3cm}|l|>{\raggedright\arraybackslash}p{4.0cm}|>{\raggedright\arraybackslash}p{2.9cm}|r|}
     \hline
     \textbf{Campaign} & \textbf{Hyp.} & \textbf{Varies} & \textbf{Fixed} & \textbf{Runs} \\
     \hline
     \texttt{C1\_Size} & H1, H5 & 6 families $\times$ 4 sizes & 1 ms, initiator 0 & 24 \\
     \hline
-    \texttt{C2\_Delay} & H2 & 3 networks $\times$ $d\in\{1,5,10\}$ ms & initiator 0 & 9 \\
+    \texttt{C2\_Delay} & H2 & 3 networks $\times$ $d\in\{1,2,\dots,3333\}$ ms & initiator 0 & \num{9999} \\
     \hline
-    \texttt{C2\_RandomDelay} & H2 & $d\sim U(1,10)$ ms, 10 repetitions & initiator 0 & 30 \\
+    \texttt{C2\_RandomDelay} & H2 & $d\sim U(1,200)$ ms, 3333 repetitions per network & initiator 0 & \num{9999} \\
     \hline
     \texttt{C3\_Initiator\_*} & H3 & every node as initiator & 1 ms & 84 \\
     \hline
-    \texttt{C4\_Crash} & H4 & $p\in\{0,0.1,0.2,0.3\}$, 20 repetitions & Geant, 1 ms & 80 \\
+    \texttt{C4\_Crash} & H4 & \mbox{$p\in\{0,0.1,\dots,0.5\}$}, 2000 repetitions & Geant, 1 ms & \num{12000} \\
     \hline
-    \texttt{C4\_Loss} & H4 & $q\in\{0,0.05,0.1,0.2\}$, 20 repetitions & Geant, 1 ms & 80 \\
+    \texttt{C4\_Loss} & H4 & \mbox{$q\in\{0,0.05,0.1,0.2,0.3\}$}, 2000 repetitions & Geant, 1 ms & \num{10000} \\
     \hline
-    \texttt{C4\_Late} & H6 & $l\in\{0,0.1,0.2,0.3\}$, 20 repetitions & Geant, 50 ms & 80 \\
+    \texttt{C4\_Late} & H6 & \mbox{$l\in\{0,0.1,0.2,0.3\}$}, 2500 repetitions & Geant, 1 ms; late 50 ms & \num{10000} \\
     \hline
-    \texttt{C4\_Wrong} & H6 & $w\in\{0,0.1,0.2,0.3\}$, 20 repetitions & Geant, 1 ms & 80 \\
+    \texttt{C4\_Wrong} & H6 & \mbox{$w\in\{0,0.1,0.2,0.3\}$}, 2500 repetitions & Geant, 1 ms & \num{10000} \\
     \hline
-    \texttt{C4\_Byzantine} & H6 & $b\in\{0,0.05,0.1,0.2\}$, 20 repetitions & Geant, 1 ms & 80 \\
+    \texttt{C4\_Byzantine} & H6 & \mbox{$b\in\{0,0.05,0.1,0.2\}$}, 2500 repetitions & Geant, 1 ms & \num{10000} \\
     \hline
-    \textbf{Total} & & & & \textbf{547} \\
+    \textbf{Total} & & & & \textbf{\num{72106}} \\
     \hline
   \end{tabular}
-  \tablenote{C1--C3 and the level-zero runs are deterministic and executed once. The 240 Step~7b runs (H6) were added after the original 307 runs.}
+  \tablenote{C1, C3 and each constant delay of C2 are deterministic and executed
+  once; every level of C2 with random delay and of C4 is repeated with seed sets
+  $0,1,\dots$. The per-campaign counts are exact, and their sum is the total
+  given above.}
 \end{table}
 
 \section{Randomness, Stopping Rule and Checks}\label{sec:checks}
-The stochastic campaigns use \texttt{seed-set = $\{repetition\}$}, so repetition
+The stochastic campaigns use \texttt{seed-set = \$\{repetition\}}, so repetition
 $r$ uses seed set $r$ at every probability level. This \ac{CRN} design pairs the
 repetitions and reduces the variance of a level-to-level comparison. C1, C2 with
-constant delay and C3 run once; C2 with random delay uses $k=10$, and C4 and the
-Step~7b campaigns use $k=20$.
+constant delay and C3 run once; C2 with random delay uses $k=\num{3333}$ per
+network, C4 with crashes or losses uses $k=\num{2000}$ per level, and the
+timing, wrong-neighbour and Byzantine campaigns use $k=\num{2500}$ per level.
 
-A broadcast terminates when the event queue is empty. The safety limit
-\texttt{sim-time-limit = 100\,s} was never reached; the largest observed time was
-\SI{103}{ms} in a \texttt{C4\_Late} run (\SI{99}{ms} on \texttt{Line100} in the original campaigns). The model was validated on seven hand-computed
-graphs (single node, line, tree, ring, cyclic graph, two initiators, gap); all
-seven pass in \texttt{tests/validation\_results.md}.
+A broadcast ends when no copy is left in transit; OMNeT++ then stops the run at
+the safety limit \texttt{sim-time-limit = 100\,s}, which no broadcast reached. The largest completion time
+is 26.664\,s, obtained on Germany50 with a constant delay of \SI{3333}{ms}
+($T=8\cdot\num{3333}$ ms). The model was validated on seven hand-computed
+graphs (single node, line, tree, ring, cyclic graph, a six-node line started
+from three initiator positions, and unconnected gates), all passing in
+\texttt{tests/validation\_results.md}, and on seven failure cases (no failure,
+every copy lost, every node crashed, a middle crash, every copy late, a node
+that forgets a neighbour, and a Byzantine node), all passing in
+\texttt{tests/failure\_tests*.md}.
 
-Three checks apply to every campaign:
-$\sum\texttt{sent}=\sum\texttt{received}+\sum\texttt{lost}$ in all \num{547}
+Four checks apply to the campaigns:
+$\sum\texttt{sent}=\sum\texttt{received}+\sum\texttt{lost}$ in all \num{72106}
 runs; in reliable runs every node is informed,
 $\texttt{duplicates}=M-(n-1)$, and $M$ satisfies
-Equation~\eqref{eq:message-bounds}; and every constant-delay reliable run
-satisfies $T=\mathrm{ecc}(s)\cdot d$ exactly. At level zero, the 20 runs of each
-Step~7b campaign reproduce the \texttt{C4\_Crash} $p=0$ runs exactly, so the new
-draws do not perturb the original random stream.
-
-\section{Reproducibility}
-\texttt{scripts/run\_campaign.sh CONFIG BATCH} builds the model and runs every
-combination in Cmdenv; \texttt{scripts/export\_results.sh} converts the
-\texttt{.sca} files into CSV-S rows, and the analysis script regenerates the
-figures. The recorded environments are OMNeT++ 6.4.0 at revision
-\texttt{afd1280} for the original 307 runs and OMNeT++ 6.5.0 at revision
-\texttt{8109a02} for the 240 Step~7b runs, with the INI file and meta-data stored
-alongside the results.
+Equation~\eqref{eq:message-bounds}; every constant-delay reliable run satisfies
+$T=\mathrm{ecc}(s)\cdot d$ exactly (\num{21607} runs); and in all \num{12000}
+crash runs every survivor still connected to the initiator is informed. At level
+zero, repetitions $0,\dots,\num{1999}$ of the late-copy, wrong-neighbour and
+Byzantine campaigns reproduce the \texttt{C4\_Crash} $p=0$ runs exactly, so the
+new draws do not perturb the original random stream.

@@ -43,9 +43,24 @@ output, \emph{Simulate} chooses families, sizes, repetitions, delay and metrics,
 compares charts, ranks the topologies and exports PDF or CSV. Each run is written
 to \texttt{app\_results/} as \texttt{detailed\_nodes.csv},
 \texttt{summary\_runs.csv}, \texttt{stats.csv} and the \texttt{best\_*} rankings.
-\TODO{Add screenshots of the Simulate and Results pages.}
+Figures~\ref{fig:app-sim} and~\ref{fig:app-res} show the Simulate and Results
+pages.
 
 \section{Limitations}
 It is a local workbench, not a service: one algorithm at a time, a working
 OMNeT++ installation, no authentication. It adds no bandwidth or mobility model,
 so it inherits the scope of Chapter~\ref{chap:contexte}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{app_simulate}
+  \caption{Diffuse Lab: Simulate page}
+  \label{fig:app-sim}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{app_results}
+  \caption{Diffuse Lab: Results page}
+  \label{fig:app-res}
+\end{figure}

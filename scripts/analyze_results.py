@@ -48,6 +48,14 @@ SCALARS = [
 # Step 7b adds these to every new export; older exports do not contain them.
 OPTIONAL_SCALARS = ["late", "wrong", "byzantine"]
 ATOL_MS = 1e-6
+# Bounds of the uniform link delay of C2_RandomDelay, in ms (see campaigns.ini).
+# Change them with --random-delay LO HI; the default is the reference batch.
+RANDOM_DELAY = [1.0, 10.0]
+
+
+def uniform_label() -> str:
+    lo, hi = RANDOM_DELAY
+    return f"uniform({lo:g},{hi:g})"
 
 # Okabe-Ito colour-blind-safe palette
 FAMILY_COLORS = {
@@ -133,7 +141,7 @@ def load_campaign(path: Path) -> pd.DataFrame:
         df["delay_model"] = "constant"
     elif campaign == "C2_RandomDelay":
         df["delay_ms"] = np.nan
-        df["delay_model"] = "uniform(1,10)"
+        df["delay_model"] = uniform_label()
     else:
         df["delay_ms"] = 1.0
         df["delay_model"] = "constant"
@@ -333,12 +341,12 @@ def sanity_checks(runs: pd.DataFrame, nodes: pd.DataFrame) -> None:
 
     rd = runs[reliable & (runs["delay_model"] != "constant")]
     bad = rd[
-        (rd["broadcastTimeMs"] < rd["initiator_ecc"] * 1 - ATOL_MS)
-        | (rd["broadcastTimeMs"] > rd["initiator_ecc"] * 10 + ATOL_MS)
+        (rd["broadcastTimeMs"] < rd["initiator_ecc"] * RANDOM_DELAY[0] - ATOL_MS)
+        | (rd["broadcastTimeMs"] > rd["initiator_ecc"] * RANDOM_DELAY[1] + ATOL_MS)
     ]
     check(
         bad.empty,
-        "random-delay T outside [ecc x 1 ms, ecc x 10 ms]",
+        f"random-delay T outside [ecc x {RANDOM_DELAY[0]:g} ms, ecc x {RANDOM_DELAY[1]:g} ms]",
         bad[["run", "broadcastTimeMs", "initiator_ecc"]].to_dict("records"),
     )
 
@@ -355,7 +363,7 @@ def parameter_of(r: pd.Series) -> tuple[str, float, str]:
     if c == "C2_Delay":
         return "delay_ms", r["delay_ms"], f"d={r['delay_ms']:g} ms"
     if c == "C2_RandomDelay":
-        return "delay_ms", np.nan, "uniform(1,10) ms"
+        return "delay_ms", np.nan, uniform_label() + " ms"
     if c.startswith("C3_"):
         return "initiator_ecc", r["initiator_ecc"], f"ecc={r['initiator_ecc']}"
     if c == "C4_Crash":
@@ -430,6 +438,11 @@ def get(summary: pd.DataFrame, campaign: str, metric: str, topology: str | None 
     return s.sort_values("param_value")
 
 
+def reps(summary: pd.DataFrame, campaign: str) -> int:
+    """Largest number of runs behind one point of a campaign (k in the titles)."""
+    return int(get(summary, campaign, "coverageAll")["k"].max())
+
+
 # --------------------------------------------------------------------------
 # 8. Figures F1-F8
 # --------------------------------------------------------------------------
@@ -502,13 +515,18 @@ def fig1(summary: pd.DataFrame) -> None:
 
 
 def fig2(summary: pd.DataFrame, runs: pd.DataFrame) -> None:
-    """F2: left, C2_Delay (constant 1/5/10 ms); right, C2_RandomDelay."""
+    """F2: left, C2_Delay (constant delays); right, C2_RandomDelay."""
     fig, (a, b) = plt.subplots(1, 2, figsize=(10, 4.2), gridspec_kw={"width_ratios": [1.15, 1]})
     s = get(summary, "C2_Delay", "broadcastTimeMs")
     for net in REAL_COLORS:
         f = s[s["topology"] == net]
         a.plot(f["param_value"], f["mean"], marker=REAL_MARKERS[net], color=REAL_COLORS[net], label=net)
-    a.set_xticks([1, 5, 10])
+    delays = sorted(s["param_value"].unique())
+    if len(delays) <= 10:
+        a.set_xticks(delays)
+    else:
+        a.set_xscale("log")
+        a.set_yscale("log")
     a.set_xlabel("constant link delay $d$ (ms)")
     a.set_ylabel("broadcast time $T$ (ms)")
     a.set_title("F2a. Constant delay (initiator 0)")
@@ -522,12 +540,12 @@ def fig2(summary: pd.DataFrame, runs: pd.DataFrame) -> None:
         ].iloc[0]
         b.plot(
             [i, i],
-            [ecc * 1, ecc * 10],
+            [ecc * RANDOM_DELAY[0], ecc * RANDOM_DELAY[1]],
             color="0.65",
             lw=6,
             alpha=0.5,
             solid_capstyle="butt",
-            label="possible range $[\\mathrm{ecc}\\cdot 1, \\mathrm{ecc}\\cdot 10]$ ms"
+            label=f"possible range $[\\mathrm{{ecc}}\\cdot {RANDOM_DELAY[0]:g}, \\mathrm{{ecc}}\\cdot {RANDOM_DELAY[1]:g}]$ ms"
             if i == 0
             else None,
         )
@@ -543,7 +561,8 @@ def fig2(summary: pd.DataFrame, runs: pd.DataFrame) -> None:
     b.set_xticks(range(3))
     b.set_xticklabels(list(REAL_COLORS))
     b.set_ylabel("broadcast time $T$ (ms)")
-    b.set_title("F2b. Random delay U(1,10) ms ($k=10$)")
+    lo, hi = RANDOM_DELAY
+    b.set_title(f"F2b. Random delay U({lo:g},{hi:g}) ms ($k={reps(summary, 'C2_RandomDelay')}$)")
     b.legend(loc="upper left")
     save(fig, "F2.png")
 
@@ -607,7 +626,7 @@ def fig4(summary: pd.DataFrame) -> None:
             ax.plot(x, y, color=col, marker=mk, ls=ls, label=lab)
             ax.fill_between(x, y - e, y + e, color=col, alpha=0.15, lw=0)
         if camp == "C4_Crash":
-            xs = np.linspace(0, 0.3, 50)
+            xs = np.linspace(0, f["param_value"].max(), 50)
             ax.plot(xs, 1 - xs, color="0.5", lw=0.8, ls="-.", label="$1-p$ (expected survivors)")
         if camp == "C4_Loss":
             ax.text(
@@ -620,7 +639,7 @@ def fig4(summary: pd.DataFrame) -> None:
                 color="0.3",
             )
         ax.set_xlabel(xl)
-        ax.set_title(title + " (Geant, $k=20$)")
+        ax.set_title(title + f" (Geant, $k={reps(summary, camp)}$)")
         ax.set_ylim(0, 1.05)
     axes[0].set_ylabel("fraction of nodes informed")
     axes[0].legend(loc="lower left")
@@ -683,7 +702,7 @@ def fig6(summary: pd.DataFrame) -> None:
     )
     a.set_xlabel("late-copy probability $l$")
     a.set_ylabel("broadcast time $T$ (ms)")
-    a.set_title("F6a. Dissemination time (Geant, $k=20$)")
+    a.set_title(f"F6a. Dissemination time (Geant, $k={reps(summary, 'C4_Late')}$)")
     a.set_xticks([0, 0.1, 0.2, 0.3])
     a.legend()
 
@@ -721,7 +740,7 @@ def fig7(summary: pd.DataFrame) -> None:
     )
     a.set_xlabel("forget-neighbour probability $w$")
     a.set_ylabel("fraction of nodes informed")
-    a.set_title("F7a. Coverage (Geant, $k=20$)")
+    a.set_title(f"F7a. Coverage (Geant, $k={reps(summary, 'C4_Wrong')}$)")
     a.set_ylim(0.9, 1.01)
     a.set_xticks([0, 0.1, 0.2, 0.3])
     a.legend(loc="lower left")
@@ -763,7 +782,7 @@ def fig8(summary: pd.DataFrame) -> None:
     )
     a.set_xlabel("Byzantine probability $b$")
     a.set_ylabel("fraction of nodes informed")
-    a.set_title("F8a. Coverage (Geant, $k=20$)")
+    a.set_title(f"F8a. Coverage (Geant, $k={reps(summary, 'C4_Byzantine')}$)")
     a.set_ylim(0.9, 1.01)
     a.set_xticks([0, 0.05, 0.1, 0.2])
     a.legend(loc="lower left")
@@ -794,6 +813,14 @@ def fig8(summary: pd.DataFrame) -> None:
 # Main entry point
 # --------------------------------------------------------------------------
 def main() -> int:
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Checks, tables and figures F1-F8 from results/processed/C*.csv")
+    ap.add_argument(
+        "--random-delay", nargs=2, type=float, metavar=("LO", "HI"), default=RANDOM_DELAY,
+        help="bounds in ms of uniform(LO ms, HI ms) in C2_RandomDelay (default: 1 10)",
+    )
+    RANDOM_DELAY[:] = ap.parse_args().random_delay
     manifest = load_manifest()
     files = sorted(PROCESSED.glob("C*.csv"))
     check(bool(files), f"no C*.csv in {PROCESSED}")

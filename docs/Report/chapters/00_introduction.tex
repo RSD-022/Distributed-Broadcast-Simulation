@@ -3,9 +3,6 @@
 \markboth{General Introduction}{}
 \setcounter{page}{1}
 
-% SKELETON: one short paragraph per move. Expand each one to 4-6 lines when
-% writing the final version; the page budget is in README.md.
-
 Broadcasting is an elementary service of a distributed system: one node must
 make a piece of information available to every other node. Replication,
 membership, routing updates and service discovery rely on
@@ -20,18 +17,20 @@ message carries a set $Z$ of identifiers known to be covered, and a node forward
 only to the neighbours absent from $Z$. The idea is simple, but its cost is not:
 transmissions, completion time and coverage depend on the topology, the delay,
 the initiator and the faults. The project measures those dependencies and asks
-whether sending fewer messages is worth carrying larger control sets.
+whether sending fewer messages is worth carrying larger control sets. It is also
+a study of the method itself: how a simulation campaign is designed, run, checked
+and analysed so that anyone can repeat it and obtain the same numbers.
 
 Diffuse-v3 was implemented in OMNeT++~\cite{varga2008omnet} and exercised on
 twenty-seven topologies: three real backbones and six synthetic families at four
-sizes. The study covers \num{547} runs grouped into campaigns that isolate one
-factor at a time, and the model was validated on seven graphs whose outcome was
-computed by hand. A Python toolchain exports the scalars to \ac{CSV} and draws
-the figures, and a desktop application, \textbf{Diffuse Lab}, automates the
-workflow.
+sizes. The study covers \num{72106} runs grouped into campaigns that isolate one
+factor at a time. Before any campaign, the model was validated on seven graphs
+whose outcome was computed by hand and on seven failure cases. A Python toolchain
+exports the scalars to \ac{CSV} and draws the figures, and a desktop application,
+\textbf{Diffuse Lab}, automates the workflow.
 
 The project contributes a reproducible implementation with five failure models,
-a controlled design of \num{547} runs, a quantitative evaluation of six
+a controlled design of \num{72106} runs, a quantitative evaluation of six
 hypotheses, and Diffuse Lab. Chapter~\ref{chap:contexte} states the problem,
 Chapter~\ref{chap:fondements} defines the model, Chapter~\ref{chap:methodologie}
 describes the campaigns, Chapter~\ref{chap:resultats} presents the results and

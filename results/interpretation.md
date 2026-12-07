@@ -1,5 +1,7 @@
 ## Interpretation of Diffuse-v3 Results
 
+> **Note.** This file documents the first, 547-run reference batch (`campaigns.ini` at revision `415b097`), whose results are in `results/processed/` and `results/figures/`. The final design in `simulations/campaigns.ini` has 72,106 runs; it is described in the report (`docs/Report.pdf`, Table III.8) and in the README.
+
 Every number below comes directly from the processed campaign dataset (`results/processed/*.csv`). The study uses **547 runs**: the original **307 runs** (H1–H5) and the **240 runs** of the Step 7b failure campaigns on Geant, which test the exploratory H6 extension.
 
 ### H1 — Connectivity Changes Message Count (**Supported, Non-Monotonic**)

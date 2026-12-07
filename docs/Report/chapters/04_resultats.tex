@@ -2,7 +2,7 @@
 \label{chap:resultats}
 
 \section{Overview}
-The \num{547} runs pass every check of Section~\ref{sec:checks}: conservation
+The \num{72106} runs pass every check of Section~\ref{sec:checks}: conservation
 holds, the reliable runs satisfy the message bounds and
 $T=\mathrm{ecc}(s)\cdot d$, and the level-zero Step~7b runs reproduce the crash
 baseline exactly. Table~\ref{tab:verdicts} summarises the outcome.
@@ -18,11 +18,11 @@ baseline exactly. Table~\ref{tab:verdicts} summarises the outcome.
     \hline
     H1 & $M$ spans \num{99} to \num{714} at $n=100$; complete graphs send $n-1$ & Supported, non-monotonic \\
     \hline
-    H2 & $T$ scales by 10 when $d$ scales by 10; $T=\mathrm{ecc}(s)\cdot d$ & Supported \\
+    H2 & $T=\mathrm{ecc}(s)\cdot d$ for every constant delay from 1 to \num{3333} ms; random delays stay in $[\mathrm{ecc},200\,\mathrm{ecc}]$ ms & Supported \\
     \hline
     H3 & $T$ follows initiator eccentricity with correlation 1.00 & Supported \\
     \hline
-    H4 & Crash $p=0.3$: $\mathrm{coverageAll}=0.64$; loss $q=0.2$: $0.85$ & Supported, distinct mechanisms \\
+    H4 & Crash $p=0.3$: $\mathrm{coverageAll}=0.657$; loss $q=0.2$: 0.881 & Supported, distinct mechanisms \\
     \hline
     H5 & Same $M$ on complete and tree, 9.4$\times$ more control bytes on complete & Supported \\
     \hline
@@ -64,16 +64,20 @@ real networks sit between the extremes (Table~\ref{tab:real}).
     Germany50 & 50 & 88 & 104 & 127 & 8 & \num{6060} \\
     \hline
   \end{tabular}
-  \tablenote{Values from \texttt{results/interpretation.md}. Control bytes assume four bytes per identifier.}
+  \tablenote{Computed from \texttt{runs.csv} (\texttt{C2\_Delay}, $d=1$ ms, initiator 0). Control bytes assume four bytes per identifier.}
 \end{table}
 
 \section{H2: Delay Increases the Broadcast Time}
-With constant delays of 1, 5 and 10 ms, the completion time scales exactly by ten:
-Abilene goes from 5 to 25 to 50 ms, Geant from 3 to 15 to 30 ms, and Germany50
-from 8 to 40 to 80 ms (Figure~\ref{fig:h2}a), and every run satisfies
-$T=\mathrm{ecc}(s)\cdot d$. With $d\sim U(1,10)$ ms and $k=10$, the mean times are
-$23.9\pm4.8$ ms on Abilene, $18.6\pm1.6$ ms on Geant and $36.6\pm2.2$ ms on
-Germany50. Every run stays inside the theoretical interval, but the exact
+With constant delays from 1 to \num{3333} ms in steps of 1 ms, the completion
+time is exactly proportional to the delay: from initiator 0, $T=5d$ on Abilene,
+$3d$ on Geant and $8d$ on Germany50, so the \num{9999} runs span 5 to
+\num{16665} ms, 3 to \num{9999} ms and 8 to \num{26664} ms
+(Figure~\ref{fig:h2}a), and every run satisfies $T=\mathrm{ecc}(s)\cdot d$. With
+$d\sim U(1,200)$ ms and $k=\num{3333}$ per network, the mean times are
+$441.09\pm3.34$ ms on Abilene, $313.51\pm1.90$ ms on Geant and $637.56\pm2.97$
+ms on Germany50 (95\,\% \ac{CI}). Every run stays inside the theoretical interval
+$[\mathrm{ecc}\cdot1,\ \mathrm{ecc}\cdot200]$ ms, that is $[5,1000]$ ms on
+Abilene, $[3,600]$ ms on Geant and $[8,1600]$ ms on Germany50, but the exact
 relation no longer holds: completion depends on the fastest path to the last
 informed node.
 
@@ -81,7 +85,7 @@ informed node.
   \centering
   \includegraphics[width=0.74\linewidth]{F2}
   \caption{Broadcast time versus delay: (a) constant delay, (b) random delay
-           $U(1,10)$ ms with 95\,\% confidence intervals}
+           $U(1,200)$ ms with 95\,\% confidence intervals}
   \label{fig:h2}
 \end{figure}
 
@@ -103,29 +107,32 @@ slightly: 16--17 on Abilene, 36--44 on Geant and 96--104 on Germany50.
 
 \section{H4: Crashes and Loss Reduce Coverage}
 The two faults reduce coverage for different reasons (Figure~\ref{fig:h4}). With
-crashes at $p=0.3$, $\mathrm{coverageAll}$ falls to $0.64\pm0.07$, largely
-because crashed nodes remain in the denominator, while
-$\mathrm{coverageAlive}=0.94\pm0.04$ and $\mathrm{coverageReachable}=1.00$: the
-uninformed survivors are disconnected, not missed.
+crashes at $p=0.3$ ($k=\num{2000}$ per level, $p$ up to 0.5),
+$\mathrm{coverageAll}$ falls to $0.657\pm0.007$ (95\,\% \ac{CI}; standard
+deviation 0.163), largely because crashed nodes remain in the denominator, while
+$\mathrm{coverageAlive}=0.913$; $\mathrm{coverageReachable}$ stays 1.00 at every
+level and in all \num{12000} crash runs: the uninformed survivors are disconnected, not missed.
 
-With loss at $q=0.2$, all three measures coincide and coverage falls to
-$0.85\pm0.08$ (standard deviation 0.18); only 10\,\% of runs reach full coverage,
-against 60\,\% at $q=0.05$. A sender adds a neighbour to $Z$ before the copy can
-be dropped, so a lost copy leaves that neighbour marked as covered, with no retry
-and no backup forwarder. This removes the loss resilience of plain flooding.
+With loss at $q=0.2$ ($k=\num{2000}$ per level, $q$ up to 0.3), all three
+measures coincide and coverage falls to $0.881\pm0.005$ (95\,\% \ac{CI}; standard
+deviation 0.123); only 14.6\,\% of runs reach full coverage, against 69.4\,\% at
+$q=0.05$. A sender adds a neighbour to $Z$ before the copy can be dropped, so a
+lost copy leaves that neighbour marked as covered, with no retry and no backup
+forwarder. This removes the loss resilience of plain flooding.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.74\linewidth]{F4}
   \caption{Coverage under (a) node crashes and (b) message loss on Geant,
-           $k=20$}
+           $k=\num{2000}$}
   \label{fig:h4}
 \end{figure}
 
 \section{H5: Transmission Count versus Message Size}
 The complete graph and the tree at $n=100$ both send $M=99$ messages, but the
 complete graph carries about 100 identifiers per message (\num{39600} control
-bytes) against 10.7 on the tree (\num{4232} bytes), as shown in
+bytes, 400 bytes per message) against 10.7 identifiers on the tree (\num{4232}
+bytes, 42.7 bytes per message), as shown in
 Figure~\ref{fig:h5}. Relative to the flooding bound, $Z$ cuts transmissions by
 99\,\% on the complete graph and 16\,\% on the random graph, at the cost of larger
 payloads. Control bytes peak on the random graph (\num{83140} bytes); on the real
@@ -142,23 +149,26 @@ relative cost of a packet and a byte.
 
 \section{H6: Timing, Response and Byzantine Faults}
 None of the three Step~7b campaigns crashes nodes or drops packets, so the three
-coverage measures coincide (Figure~\ref{fig:h6}). Timing faults (a) leave
-coverage at 1.00 in all 80 runs, because late copies still arrive, but $T$ rises
-from 3.0 ms at $l=0$ to $42.1\pm9.3$, $50.0\pm9.1$ and $65.3\pm12.8$ ms at
-$l=0.1,0.2,0.3$; with \texttt{lateDelay}=50 ms, two late copies on the slowest
-route move the maximum to 102--103 ms. $M$ falls modestly from 43 to 38.9.
+coverage measures coincide (Figure~\ref{fig:h6}); every level is repeated
+$k=\num{2500}$ times. Timing faults (a) leave coverage at 1.00 in every run,
+because late copies still arrive, but $T$ rises from 3.0 ms at $l=0$ to
+$29.9\pm0.9$, $46.0\pm0.7$ and $56.3\pm0.7$ ms at $l=0.1,0.2,0.3$ (95\,\% \ac{CI});
+with \texttt{lateDelay}=50 ms, the slowest runs reach 57, 103 and 153 ms
+respectively. $M$ falls modestly from 43 to 38.9.
 
 Response faults (b) are largely repaired by the remaining paths. Coverage stays
-at 1.00 for $w\le0.2$ and drops to $0.993\pm0.008$ at $w=0.3$, where 3 of 20 runs
-leave one node uninformed; $T$ stays near 3.0--3.35 ms, $M$ falls from 43 to
-36.35 and the \texttt{wrong} counter reaches 5.35 per run. A forgotten neighbour
-removes a send, so the fault reduces work instead of creating traffic.
+above 0.996 for $w\le0.2$ and drops to $0.9923\pm0.0008$ at $w=0.3$, where
+15.1\,\% of the runs are incomplete (most miss one node; 40 of \num{2500} miss two
+or three); the mean $T$ rises from 3.00 to 3.41 ms, $M$ falls from 43 to 37.01 and
+the \texttt{wrong} counter reaches 4.97 per run. A forgotten neighbour removes a
+send, so the fault reduces work instead of creating traffic.
 
 Byzantine faults (c) prune the forwarding of the neighbours of the faulty node.
-Coverage is 1.00 at $b=0.05$, then $0.989\pm0.012$ at $b=0.1$ and
-$0.986\pm0.012$ at $b=0.2$; 9 of 80 runs are incomplete. $T$ stays at 3.0--3.4 ms,
-and $M$ falls from 43 to 36.75, yet control bytes stay almost flat (\num{1960} to
-\num{1950}), because the Byzantine node inflates $Z$ to every identifier.
+Coverage is $0.9967\pm0.0006$ at $b=0.05$, $0.9917\pm0.0010$ at $b=0.1$ and
+$0.9773\pm0.0019$ at $b=0.2$; 6.3\,\%, 14.0\,\% and 29.5\,\% of the runs are
+incomplete. The mean $T$ stays at 3.0--3.3 ms, and $M$ falls from 43 to 37.57, yet
+control bytes stay almost flat (\num{1960} to \num{1945}), because the Byzantine
+node inflates $Z$ to every identifier.
 
 Across the three campaigns, the fault that costs time preserves coverage, and
 the faults that cost coverage reduce the work: the lower $M$ of the response and
@@ -177,10 +187,10 @@ propagation delay only, and one random graph per size.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.62\linewidth]{F6}\\[2pt]
-  \includegraphics[width=0.62\linewidth]{F7}\\[2pt]
-  \includegraphics[width=0.62\linewidth]{F8}
-  \caption{Step~7b faults on Geant, $k=20$: (a) timing, (b) response,
+  \includegraphics[width=0.5\linewidth]{F6}\\[2pt]
+  \includegraphics[width=0.5\linewidth]{F7}\\[2pt]
+  \includegraphics[width=0.5\linewidth]{F8}
+  \caption{Step~7b faults on Geant, $k=\num{2500}$: (a) timing, (b) response,
            (c) Byzantine}
   \label{fig:h6}
 \end{figure}
