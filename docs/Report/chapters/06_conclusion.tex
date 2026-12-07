@@ -4,31 +4,45 @@
 
 \section*{Summary of the Work}
 This project measured the Diffuse-v3 broadcast algorithm rather than proposing a
-new one. The algorithm was implemented in OMNeT++, extended with five failure
-models, validated on seven hand-computed graphs, and exercised in \num{547} runs
+new one, and used it to build a complete simulation campaign. The algorithm was
+implemented in OMNeT++, extended with five failure models, validated on seven
+hand-computed graphs and seven failure cases, and exercised in \num{72106} runs
 over twenty-seven topologies; Diffuse Lab packaged the workflow into a desktop
 application.
 
 The results support the six hypotheses. Connectivity changes the message count
 non-monotonically: at $n=100$ it ranges from 99 to 714, and the complete graph
-sends only $n-1$ messages despite its quadratic number of edges. Delay scales
-the completion time linearly, and with a constant delay every run satisfies
-$T=\mathrm{ecc}(s)\cdot d$. Crashes leave uninformed survivors disconnected,
-whereas loss leaves neighbours marked as covered with no retry. The set $Z$
-trades transmissions for payload size, and timing faults cost time whereas
-response and Byzantine faults cost coverage.
+sends only $n-1$ messages despite its quadratic number of edges. Delay scales the
+completion time linearly, and with a constant delay every run satisfies
+$T=\mathrm{ecc}(s)\cdot d$. At $p=0.3$, crashes lower $\mathrm{coverageAll}$ to
+0.657 while $\mathrm{coverageReachable}$ stays 1.00; at $q=0.2$, loss lowers all
+three measures to 0.881. The set $Z$ trades transmissions for payload size.
+Timing faults cost time without losing coverage, response faults remain mild
+(0.992 at $w=0.3$), and Byzantine faults are the most damaging of the three
+(0.977 at $b=0.2$).
+
+On the method, the campaign is only as good as its checks, its records and its
+statistics: expected values written before running, exact bounds checked on every
+reliable run, seeds and versions recorded with each batch, and confidence
+intervals over thousands of paired repetitions.
 
 \section*{Limitations}
 Links carry propagation delay only, with no bandwidth, queueing or MAC layer, so
 the results describe the algorithm and the graph, not a deployed network. The
 corpus contains one random graph per size, one broadcast per run, and the failure
-campaigns are restricted to Geant with $k=20$, so H6 remains exploratory.
+campaigns are restricted to Geant, with \num{2000} to \num{2500} repetitions per
+level, so H6 remains exploratory. Part of the run budget carries no new
+information: a probability of zero draws no random number, so the \num{11500}
+level-zero failure runs are identical copies of one outcome, and the \num{9999}
+constant-delay runs of \texttt{C2\_Delay} repeat the same three broadcasts scaled
+in time.
 
 \section*{Future Work}
 The model could add a data rate, a queue and a MAC layer, so that the trade-off
 between packet count and payload size becomes time and energy. The corpus could
 include more random instances per size and more real networks, and the failure
-study could be repeated on sparse topologies. Diffuse Lab could compare several
+study could be repeated on sparse topologies, with the level-zero and
+constant-delay runs reduced to one each. Diffuse Lab could compare several
 algorithms side by side.
 
 Diffuse-v3 is efficient when $Z$ is correct and fragile when it is not. The

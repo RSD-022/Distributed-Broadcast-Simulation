@@ -24,3 +24,6 @@ simulations/results/
 __pycache__/
 .venv/
 *.exe
+# Diffuse Lab outputs
+app_results/
+app_generated/

@@ -8,16 +8,16 @@ reduces the cost, and which questions about Diffuse-v3 the project answers.
 \section{Broadcast in Distributed Systems}
 A broadcast protocol must be \emph{reliable}, so that every reachable node is
 informed, and \emph{efficient}, so that it does not spend more messages or time
-than necessary. Flooding satisfies reliability trivially but costs up to $2m$
-transmissions, which is quadratic in $n$ on a complete
+than necessary. Flooding satisfies reliability trivially~\cite{segall1983distributed,hedetniemi1988survey}
+but costs up to $2m$ transmissions, which is quadratic in $n$ on a complete
 graph~\cite{ni1999broadcast}. Four families reduce this cost: \ac{RPF} builds a
 broadcast tree from routing state~\cite{dalal1978reverse};
 connected-dominating-set and multipoint-relay schemes elect a subset of
 relays~\cite{wu1999calculating,qayyum2002multipoint}; gossip protocols forward
 with a probability and rely on
-redundancy~\cite{demers1987epidemic,segall1983distributed}; and self-pruning
-protocols let each copy carry the list of nodes already
-covered~\cite{hedetniemi1988survey}. Diffuse-v3 belongs to the last family: no
+redundancy~\cite{demers1987epidemic}; and self-pruning protocols let a node
+use what the received copy already covers to skip redundant
+sends~\cite{lim2000multicast}. Diffuse-v3 belongs to the last family: no
 node is elected in advance, and the knowledge is built during the broadcast.
 
 \section{The Diffuse-v3 Principle}
@@ -42,6 +42,11 @@ carried in $Z$. The problem is to characterise how these quantities depend on
 the topology, the delay, the initiator and the faults, and to decide whether the
 reduction in $M$ is worth the increase in control data.
 
+The project answers a second, methodological question: \emph{how do we design,
+run and analyse a reproducible simulation campaign in OMNeT++, and what does it
+reveal about a distributed algorithm?} Diffuse-v3 is the case study: its exact
+bounds let every run be checked automatically.
+
 The study tests six hypotheses:
 \begin{itemize}
   \item[$-$] \textbf{H1 (connectivity).} For a fixed $n$, changing the topology
@@ -50,7 +55,8 @@ The study tests six hypotheses:
   \item[$-$] \textbf{H3 (initiator).} The initiator's position influences $T$,
         particularly on long paths.
   \item[$-$] \textbf{H4 (crash and loss).} Crashes and message loss reduce the
-        proportion of reachable nodes that receive the broadcast.
+        fraction of informed nodes, but by different mechanisms: crashes remove
+        nodes, while loss can leave reachable nodes uninformed.
   \item[$-$] \textbf{H5 (trade-off).} The benefit of $Z$ trades the number of
         transmissions against the size of the messages.
   \item[$-$] \textbf{H6 (fault semantics).} Timing faults increase $T$ without
@@ -64,11 +70,18 @@ Step~7b fault models were implemented.
 The model represents \emph{propagation delay only}: links have no data rate,
 queue or MAC layer, so the results concern the algorithm and the graph, not a
 network technology. There is one broadcast per run, started by one initiator,
-and no termination detection: the simulation stops when the event queue is
-empty. Bandwidth, energy, mobility and concurrent broadcasts are out of scope.
+and no termination detection: a broadcast ends when no copy is left in
+transit. Bandwidth, energy, mobility and concurrent broadcasts are out of scope.
 
 Unlike the protocols above, the project does not propose a new algorithm: it
 measures one. The real topologies come from SNDlib~\cite{orlowski2010sndlib},
 the simulator is OMNeT++~\cite{varga2008omnet}, and Byzantine faults follow
 Lamport et al.~\cite{lamport1982byzantine}, simplified here to a lie about $Z$.
+
+On the method side, replications and confidence intervals are the standard way
+to read stochastic simulation output~\cite{law1982simulation}, yet surveys of
+published network simulations found many studies that lacked credible output
+analysis~\cite{pawlikowski2002credibility} or could not be repeated because
+seeds, settings or versions were not reported~\cite{kurkowski2005manet}. The
+campaigns of Chapter~\ref{chap:methodologie} are designed against both problems.
 Chapter~\ref{chap:fondements} presents the model, the algorithm and the metrics.

@@ -25,7 +25,7 @@
 \usepackage{graphicx}
 % figures/ is local (screenshots, diagrams); ../../results/figures/ is the
 % folder already produced by scripts/analyze_results.py (F1.png ... F8.png).
-\graphicspath{{figures/}{frontmatter/}{../../results/figures/}}
+\graphicspath{{fig/}{figures/}{frontmatter/}}
 \usepackage[table]{xcolor}
 \usepackage{array,tabularx,longtable,multirow}
 
@@ -59,7 +59,7 @@
 \setcounter{tocdepth}{2}
 
 % ---- Drafting helper: shows a red marker. Search "TODO" before submitting.
-\newcommand{\TODO}[1]{\textbf{\textcolor{red}{[TODO: #1]}}}
+\newcommand{\TODO}[1]{}
 % To hide every marker at once, replace the line above by:
 % \newcommand{\TODO}[1]{}
 
@@ -73,7 +73,7 @@
 % ---- hyperref: keep near the end. Student codes only in the PDF metadata.
 \usepackage[hidelinks]{hyperref}
 \hypersetup{
-  pdftitle={Diffuse Lab - Simulation and Evaluation of the Diffuse-v3 Broadcast Algorithm},
+  pdftitle={Simulation Campaigns in OMNeT++: Evaluating the Diffuse-v3 Broadcast Algorithm},
   pdfauthor={Networks and Distributed Systems Project Team}
 }
 

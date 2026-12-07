@@ -21,8 +21,9 @@ With a constant delay, the completion time is governed by $\mathrm{ecc}(s)$
 \section{The Diffuse-v3 Algorithm}\label{sec:diffuse}
 A message carries a payload and a control set $Z\subseteq V$. The rules are given
 in Listing~\ref{lst:diffuse}: a node that receives a copy for the first time
-extends $Z$ with its own identifier and the missing neighbours, sends to exactly
-those neighbours, and discards later copies.
+extends $Z$ with the missing neighbours, sends to exactly those neighbours, and
+discards later copies. The receiver itself is already in $Z$, because its
+sender added it before sending.
 
 \begin{lstlisting}[numbers=none,keywordstyle=\color{black},
                    basicstyle=\ttfamily\footnotesize,aboveskip=4pt,belowskip=2pt,
@@ -30,7 +31,7 @@ those neighbours, and discards later copies.
 on start at s:
     Z <- {s} union N(s); send(data,Z) to every v in N(s)
 on first reception at u of (data,Z):
-    Z <- Z union {u}; missing <- N(u) minus Z
+    missing <- N(u) minus Z
     Z <- Z union missing; send(data,Z) to every v in missing
 on later reception at u:
     duplicates(u) <- duplicates(u)+1; discard the copy
