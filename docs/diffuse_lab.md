@@ -2,27 +2,34 @@
 
 One app to build an OMNeT++ algorithm, simulate it on many topologies, and compare the results.
 
+## Where it is
+
+The app is part of this repository: `app.py`, `engine.py`, `widgets.py` and `charts.py` are at the
+repository root, next to `src` and `simulations`, so the app finds Diffuse-v3 by itself. Its outputs,
+`app_results/` and `app_generated/`, are already ignored by Git.
+
+## Start (Linux)
+
+Install Tkinter once (`sudo apt install python3-tk`), then from the repository root:
+
+    source ~/omnetpp-6.4.0/setenv      # adjust to your installation: gives the app opp_makemake and make
+    source .venv/bin/activate          # the environment of requirements.txt
+    python3 app.py
+
 ## Start (Windows)
 
 1. Open the **OMNeT++ shell** (`mingwenv.cmd`). Starting from this shell is important:
    it gives the app `opp_makemake` and `make`.
-2. Go to the app folder and install the chart library once:
+2. Go to the repository root and install the Python packages once:
 
-       pip install matplotlib
+       pip install -r requirements.txt
 
 3. Start the app:
 
        py app.py
 
-## Where to put it
-
-Put the `diffuse_lab` folder **inside your project folder**
-(next to `src` and `simulations`). The app then finds Diffuse-v3 by itself.
-Add these two lines to `.gitignore` so results are not pushed:
-
-    diffuse_lab/
-    app_results/
-    app_generated/
+To simulate a failure, add for example `**.crashProb = 0.3` in *Algorithm → Details → Extra INI lines*,
+and empty the box again afterwards.
 
 ## The five pages
 
@@ -52,5 +59,8 @@ The algorithm must expose a node vector with a gate vector, and an `initiator` p
 
 ## Tests (no OMNeT++ needed)
 
-    py tests/test_engine.py
-    py tests/smoke_ui.py
+Run them in a terminal where OMNeT++ is **not** activated: one test checks that the build is
+blocked without it.
+
+    python3 tests/test_engine.py
+    python3 tests/smoke_ui.py

@@ -57,7 +57,7 @@ app.py engine.py widgets.py charts.py   Diffuse Lab
 ## Requirements
 
 - OMNeT++ 6.4.0 or 6.5.0 (tested on both)
-- Python 3.10 or later
+- Python 3.10 or later, with Tkinter for Diffuse Lab (`sudo apt install python3-tk` on Ubuntu)
 - About 5 GB of free disk space for the full 72,106-run batch (the raw `.sca` files can be deleted after export)
 
 Activate OMNeT++ in every new terminal:
@@ -173,7 +173,7 @@ Expected: `11 campaigns, 72106 runs, 1708152 (run, node) rows` then `all sanity 
 
 ## Diffuse Lab
 
-A desktop application (Python, Tkinter) to check, build, simulate, draw networks and compare results without the command line. Start it from a terminal where OMNeT++ is active:
+A desktop application (Python, Tkinter) to check, build, simulate, draw networks and compare results without the command line. Start it from a terminal where OMNeT++ is active (full guide: `docs/diffuse_lab.md`):
 
 ```bash
 source .venv/bin/activate
