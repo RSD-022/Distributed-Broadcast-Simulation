@@ -1,53 +1,55 @@
 # Diffuse-v3 experiment methodology
 
-> **Note.** This file documents the first, 547-run reference batch (`campaigns.ini` at revision `415b097`), whose results are in `results/processed/` and `results/figures/`. The final design in `simulations/campaigns.ini` has 72,106 runs; it is described in the report (`docs/Report.pdf`, Table III.8) and in the README.
+This file describes the final campaign design in `simulations/campaigns.ini`: **72,106 runs** in 11 INI configurations. The tables and figures committed in `results/processed/` and `results/figures/` come from the first, 547-run reference batch (`campaigns.ini` at revision `415b097`); see the README.
 
 ## 1. Setup
 
-The team ran batch `campaign-02` with **OMNeT++ 6.4.0** in **Cmdenv** and recorded `afd1280` as the code revision. Each run starts one broadcast with one initiator.
+The batch was recorded with **OMNeT++ 6.5.0** in **Cmdenv** at code revision `4d2a391`. An independent replay of the same revision on **OMNeT++ 6.4.0** reproduces every number of the report. Each run starts one broadcast with one initiator.
 
-To reproduce a campaign, build the recorded revision in an OMNeT++ 6.4.0 environment. From the repository root, replace `CONFIG` with the configuration name in the INI file and `BATCH` with the batch name. Use the same name for both commands and a fresh batch name when repeating an existing run.
+To run a campaign, build the project, then from the repository root replace `CONFIG` with a configuration name of `campaigns.ini` and `BATCH` with a new batch name:
 
 ```bash
 scripts/run_campaign.sh CONFIG BATCH
 scripts/export_results.sh CONFIG BATCH
 ```
 
-The exporter reads the batch's `.sca` files and writes `results/processed/CONFIG.csv` in CSV-S format. Each scalar row identifies its run, node, metric and value. Sweep columns identify the parameter values used in that run.
+The exporter reads the batch's `.sca` files and writes `results/processed/CONFIG.csv` in CSV-S format: one row per run, node and scalar, with the sweep values as columns. After exporting all 11 configurations, analyse them with:
+
+```bash
+python3 scripts/analyze_results.py --random-delay 1 200
+```
 
 ## 2. Campaigns
 
-The three real networks are Abilene, Geant and Germany50. The six synthetic families are line, ring, tree, grid, complete and random. C1 through C3 run without crashes or losses. Each deterministic parameter combination runs once.
+The three real networks are Abilene, Geant and Germany50 (SNDlib). The six synthetic families are line, ring, tree, grid, complete and random, at 10, 20, 50 and 100 nodes. Every campaign extends `CampaignBase`: initiator 0, no faults, 1 ms links, `repeat = 1`, `seed-set = ${repetition}`. It changes only what it studies.
 
 |Campaign|Hypothesis|Varies|Fixed|Runs|
 |---|---|---|---|--:|
 |`C1_Size`|H1, H5|6 synthetic families × 4 sizes (10, 20, 50, 100 nodes)|1 ms delay, initiator 0|24|
-|`C2_Delay`|H2|3 real networks × constant delay `d` = 1, 5, 10 ms|Initiator 0|9|
-|`C2_RandomDelay`|H2|3 real networks with `uniform(1ms,10ms)` channel delays|Initiator 0, 10 repetitions per network|30|
+|`C2_Delay`|H2|3 real networks × constant delay `d` = 1, 2, …, 3333 ms|Initiator 0|9,999|
+|`C2_RandomDelay`|H2|3 real networks with `uniform(1ms, 200ms)` channel delays|Initiator 0, 3,333 repetitions per network|9,999|
 |`C3_Initiator_*`|H3|Every node gets one turn as initiator in each real network|1 ms delay|12 + 22 + 50 = 84|
-|`C4_Crash`|H4|Crash probability `p` = 0, 0.1, 0.2, 0.3 on Geant|1 ms delay, initiator 0, no loss, 20 repetitions per level|80|
-|`C4_Loss`|H4|Loss probability `q` = 0, 0.05, 0.1, 0.2 on Geant|1 ms delay, initiator 0, no crashes, 20 repetitions per level|80|
-|`C4_Late`|H6|Timing-failure probability `l` = 0, 0.1, 0.2, 0.3 on Geant|1 ms delay, initiator 0, `lateDelay` = 50 ms, 20 repetitions per level|80|
-|`C4_Wrong`|H6|Response-failure probability `w` = 0, 0.1, 0.2, 0.3 on Geant|1 ms delay, initiator 0, 20 repetitions per level|80|
-|`C4_Byzantine`|H6|Byzantine probability `b` = 0, 0.05, 0.1, 0.2 on Geant|1 ms delay, initiator 0, 20 repetitions per level|80|
-|**Total**||||**547**|
+|`C4_Crash`|H4|Crash probability `p` = 0, 0.1, 0.2, 0.3, 0.4, 0.5 on Geant|1 ms delay, initiator 0, no loss, 2,000 repetitions per level|12,000|
+|`C4_Loss`|H4|Loss probability `q` = 0, 0.05, 0.1, 0.2, 0.3 on Geant|1 ms delay, initiator 0, no crashes, 2,000 repetitions per level|10,000|
+|`C4_Late`|H6|Timing-failure probability `l` = 0, 0.1, 0.2, 0.3 on Geant|1 ms delay, initiator 0, `lateDelay` = 50 ms, 2,500 repetitions per level|10,000|
+|`C4_Wrong`|H6|Response-failure probability `w` = 0, 0.1, 0.2, 0.3 on Geant|1 ms delay, initiator 0, 2,500 repetitions per level|10,000|
+|`C4_Byzantine`|H6|Byzantine probability `b` = 0, 0.05, 0.1, 0.2 on Geant|1 ms delay, initiator 0, 2,500 repetitions per level|10,000|
+|**Total**||||**72,106**|
 
-The original **307 runs** test H1–H5 as planned. The Step 7b failure campaigns (**240 runs**) test the exploratory H6 extension: what happens when the information carried in `Z` is delayed, forgotten or falsified. They are exported into the same `results/processed/` directory and included in `runs.csv`, `summary.csv` and figures F6–F8.
-
-The table uses the roadmap label `C2_Delay`.
+`C1_Size`, the constant delays of `C2_Delay` and the `C3_Initiator_*` configurations are deterministic, so each combination runs once. `C2_RandomDelay` and every fault level are repeated with seed sets 0, 1, 2, … The presentation rounds the total to 72,100.
 
 H6 was added after the Step 7b failure models were implemented, so it is an exploratory extension, not one of the original hypotheses.
 
 - **H1** For a fixed number of nodes, changing network connectivity can change the number of messages generated by Diffuse-v3.
 - **H2** Increasing communication delay increases broadcast dissemination time when other conditions remain unchanged.
 - **H3** The position of the initiator influences dissemination time, particularly in networks with long paths.
-- **H4** Node failures and message loss can reduce the proportion of reachable nodes receiving the broadcast.
+- **H4** Node failures and message loss reduce the fraction of informed nodes, by different mechanisms: crashes remove nodes, loss can leave reachable nodes uninformed.
 - **H5** The benefits of using information contained in Diffuse-v3 messages may involve a trade-off between transmission count and message size.
 - **H6** Timing, response and Byzantine faults affect Diffuse-v3 differently: timing faults increase broadcast time without reducing coverage, while response and Byzantine faults can leave reachable nodes uninformed.
 
 ## 3. Link model
 
-`Link` extends OMNeT++ `ned.DelayChannel`. It models propagation delay only, with no data rate or queueing. The constant delay is 1 ms unless the campaign changes it. In `C2_RandomDelay`, each directed channel draws one delay uniformly between 1 and 10 ms during initialization and keeps it for the entire run. The two directions of a link can therefore have different delays.
+`Link` extends OMNeT++ `ned.DelayChannel`. It models propagation delay only, with no data rate or queueing. The constant delay is 1 ms unless the campaign changes it. In `C2_RandomDelay`, each directed channel draws one delay uniformly between 1 and 200 ms during initialization and keeps it for the entire run. The two directions of a link can therefore have different delays.
 
 ## 4. Failure models
 
@@ -60,13 +62,13 @@ H6 was added after the Step 7b failure models were implemented, so it is an expl
 
 ## 5. Randomness and seeds
 
-With `seed-set = ${repetition}`, repetition `r` uses seed set `r` at every `p` level in the crash sweep and at every `q` level in the loss sweep. This is a **common random numbers** design. Sharing a seed pairs the repetitions across levels and can reduce noise in the comparison when the paired outcomes are positively correlated. In the loss sweep, changes in forwarding can change which transmission uses a particular random draw.
+With `seed-set = ${repetition}`, repetition `r` uses seed set `r` at every level of the swept probability. This is a **common random numbers** design: sharing a seed pairs the repetitions across levels and reduces noise in level-to-level comparisons. On Geant with crashes, the set of crashed nodes of a repetition only grows when `p` grows. In the loss sweep, changes in forwarding can change which transmission uses a particular random draw, so the pairing is weaker.
 
-`C1_Size`, `C2_Delay` and the `C3_Initiator_*` configurations are deterministic, so one run per combination is sufficient. C1 loads fixed graph instances, including those from the random family.
+A probability of 0 draws no random number. The 11,500 level-zero runs of the five fault campaigns are therefore identical copies of the reliable Geant run (43 messages, `T` = 3 ms).
 
 ## 6. Stopping rule
 
-The broadcast ends when the event queue is empty. `sim-time-limit = 100s` serves as a safety stop. In the team's `campaign-02` results, no broadcast reached the safety limit. The largest measured dissemination time `T` was 99 ms on `Line100`.
+A broadcast ends when no copy is left in transit. OMNeT++ then stops the run at the safety limit `sim-time-limit = 100s`, which no broadcast reached. The largest dissemination time `T` was 26,664 ms, on Germany50 with a constant delay of 3,333 ms (`T` = 8 × 3,333 ms).
 
 ## 7. Metrics
 
@@ -86,15 +88,16 @@ Group CSV-S rows by run and node before aggregating. Let `n` be the original num
 
 For an incomplete run, `T` is the last first-reception time among the nodes that became informed. Set the full-network completion time to missing whenever `coverageAll < 1`.
 
-**Edge lists for Step 8.** Every topology has an `.edges` file in `data/topologies/synthetic/` and `data/topologies/real/`. The analysis loads them uniformly. Per-node eccentricity is read from the matching `*_nodes.csv` file.
+**Edge lists.** Every topology has an `.edges` file in `data/topologies/synthetic/` and `data/topologies/real/`. The analysis rebuilds each graph from it and reads per-node eccentricity from the matching `*_nodes.csv` file, after checking it against a BFS on the edge list.
 
 ## 8. Checks done
 
-We reported the following checks for `campaign-02`.
+`scripts/analyze_results.py` stops at the first failed check. All of them pass on the 72,106 runs.
 
-- In all 547 runs, `sum(sent) = sum(received) + sum(lost)`.
-- In the reliable runs, all `n` nodes became informed and `duplicates = M − (n − 1)`. The message count satisfied `n − 1 ≤ M ≤ 2m - (n-1)`, where `m` is the number of undirected edges. The lower bound accounts for the `n − 1` non-initiators that need a first delivery. The upper bound allows one send per edge direction.
-- In the reliable runs with a constant delay `d`, `T = ecc × d`, where `ecc` is the initiator's maximum shortest-path distance to any node, in hops. The random-delay runs have no single common `d`.
-- `campaign-02` reproduced the measured values from `campaign-01` for the same run settings. Filenames, run IDs and timestamps identify each execution.
-- The Step 7b runs add the `late`, `wrong` and `byzantine` scalars. They were validated by `tests/failure_tests_b.md` and are included in the analysis: all 547 runs satisfy `sum(sent) = sum(received) + sum(lost)`, and the reliable-run checks use `p = q = l = w = b = 0`. In the Step 7b campaigns no node crashes, so the three coverage measures coincide.
-- At parameter level 0, all 20 runs of each Step 7b campaign reproduce the `C4_Crash p = 0` runs exactly on messages, received, duplicates, lost, informed, broadcast time and `zEntriesSent`. The new failure draws therefore do not perturb the original random stream.
+- In all 72,106 runs, `sum(sent) = sum(received) + sum(lost)`.
+- In the 31,606 reliable runs (`p = q = l = w = b = 0`), all `n` nodes became informed and `duplicates = M − (n − 1)`. The message count satisfied `n − 1 ≤ M ≤ 2m − (n − 1)`, where `m` is the number of undirected edges. The lower bound accounts for the `n − 1` non-initiators that need a first delivery. The upper bound allows one send per edge direction.
+- In the 21,607 reliable runs with a constant delay `d`, `T = ecc × d`, where `ecc` is the initiator's maximum shortest-path distance to any node, in hops, and every node is first reached at `hops × d`.
+- In the 9,999 random-delay runs, `ecc × 1 ms ≤ T ≤ ecc × 200 ms`.
+- In all 12,000 crash runs, every survivor still connected to the initiator is informed (`coverageReachable = 1`).
+- At parameter level 0, the runs of the late, wrong and Byzantine campaigns reproduce the `C4_Crash p = 0` runs exactly on messages, received, duplicates, lost, informed, broadcast time and `zEntriesSent`. The new failure draws therefore do not perturb the original random stream.
+- In the timing, response and Byzantine campaigns no node crashes, so the three coverage measures coincide.
